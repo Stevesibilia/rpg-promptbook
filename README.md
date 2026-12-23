@@ -306,8 +306,10 @@ restores any snapshot. A restore first saves the current text. Claude lists and
 restores snapshots too, with `list_snapshots` and `restore_snapshot`.
 
 Claude reads document templates with `list_templates` and `get_template`,
-copies one with `duplicate_template`, and changes one of yours by sending
-`save_template_version` the whole template with the version it read: a save
+copies one with `duplicate_template`, and changes one of yours with
+`patch_template` (single entries, rows named by uid or name, all or none) or
+by sending `save_template_version` the whole template. Both take the version
+it read: a save
 from an older version is refused, as in two tabs, and the rows the app needs
 (sections and fields with a role, the front matter keys it reads) stay, the
 server refuses a version without them. The version's note starts with «via»

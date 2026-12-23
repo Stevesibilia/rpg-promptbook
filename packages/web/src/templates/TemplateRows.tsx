@@ -870,9 +870,9 @@ export function LimitsTab({ draft, dispatch, readOnly }: TabProps & { draft: Adv
         <div className="field">
           <span className="label">Each revelation: clues and scenes, at least</span>
           <span className="pair">
-            <NumberInput label="Clues per revelation" value={l.revelationClues} readOnly={readOnly} onChange={(revelationClues) => set({ revelationClues })} />{' '}
+            <NumberInput label="Clues per revelation" min={0} value={l.revelationClues} readOnly={readOnly} onChange={(revelationClues) => set({ revelationClues })} />{' '}
             clues{' '}
-            <NumberInput label="Scenes per revelation" value={l.revelationScenes} readOnly={readOnly} onChange={(revelationScenes) => set({ revelationScenes })} />{' '}
+            <NumberInput label="Scenes per revelation" min={0} value={l.revelationScenes} readOnly={readOnly} onChange={(revelationScenes) => set({ revelationScenes })} />{' '}
             scenes
           </span>
         </div>

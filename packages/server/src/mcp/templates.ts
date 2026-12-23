@@ -2,9 +2,12 @@ import {
   builtinTemplates,
   builtinVersions,
   latestBuiltin,
+  patchTemplate,
   resolveTemplate,
   templateChanges,
+  TemplatePatchError,
   type Template,
+  type TemplateChangeRequest,
   type TemplateRef,
   type TextEdit,
 } from 'promptbook-format';
@@ -43,6 +46,9 @@ const BODY_MAX = 100_000;
 const NOTE_MAX = 400;
 const APP_NAME_MAX = 60;
 
+const CHANGES_MAX = 50;
+const PATH_MAX = 8;
+
 const NO_TEMPLATE = () =>
   new AppError(404, 'not_found', 'No template with that id and version. list_templates shows yours.');
 
@@ -79,6 +85,20 @@ function defaultIds(settings: Pick<Settings, 'defaultTemplates'>, own: readonly 
     if (own.some((t) => t.id === id && t.kind === kind)) return id;
     return builtinTemplates.find((t) => t.kind === kind)!.id;
   };
+}
+
+// The body patch_template saves: the base version with the changes made.
+function patched(base: Template, changes: readonly TemplateChangeRequest[]): Record<string, unknown> {
+  try {
+    const body = patchTemplate(base, changes);
+    if (JSON.stringify(body).length > BODY_MAX) {
+      throw new AppError(400, 'invalid_template', `body: must be at most ${BODY_MAX} characters as JSON.`);
+    }
+    return body;
+  } catch (error) {
+    if (error instanceof TemplatePatchError) throw new AppError(400, error.code, error.message);
+    throw error;
+  }
 }
 
 // The stored note: where the save came from, then Claude's note.
@@ -179,11 +199,45 @@ async function updateProjectTemplate(kit: ToolKit, project: ProjectRow, options:
   }
 }
 
+// Saves a body as the next version of one of the account's templates, and
+// answers with what changed against the base version. The base is read first:
+// `bodyOf` gets it, or undefined when the account holds no such version, and
+// saveTemplateVersion then says why.
+async function saveVersion(
+  kit: ToolKit,
+  { templateId, baseVersion, note }: { templateId: string; baseVersion: number; note: string },
+  bodyOf: (base: Template | undefined) => Record<string, unknown>,
+) {
+  const { db, caller } = kit;
+  const [base] = await accountTemplates(db, caller.userId, { id: templateId, version: baseVersion });
+  const body = bodyOf(base);
+  const saved = await orNoTemplate(() =>
+    saveTemplateVersion(db, caller.userId, templateId, { baseVersion, body, note: versionNote(caller.clientName, note) }),
+  );
+  return {
+    id: saved.id,
+    version: saved.version,
+    note: saved.note,
+    changes: base ? templateChanges(base, saved.body) : [],
+  };
+}
+
 export function registerTemplateTools(kit: ToolKit): void {
   const { tool, db, caller } = kit;
   const id = kit.schemas.id;
   const templateId = id.describe('The template’s id, from list_templates.');
   const version = z.int().positive();
+  const note = z.string().trim().max(NOTE_MAX).default('').describe('What this version changes, in a few words.');
+
+  const path = z.array(z.string().max(200)).min(1).max(PATH_MAX);
+  const value = z.unknown().describe('The new value, or the whole new row.');
+  const beside = z.string().max(200).optional().describe('The uid or name of a row of the same list.');
+  const change = z.discriminatedUnion('op', [
+    z.strictObject({ op: z.literal('set'), path, value }),
+    z.strictObject({ op: z.literal('remove'), path }),
+    z.strictObject({ op: z.literal('add'), path, value, before: beside, after: beside }),
+    z.strictObject({ op: z.literal('move'), path, before: beside, after: beside }),
+  ]);
 
   tool(
     'list_templates',
@@ -240,7 +294,7 @@ export function registerTemplateTools(kit: ToolKit): void {
 
   tool(
     'get_template',
-    'One document template, at its latest version or the one you ask for: its whole body as stored (`template`), the version’s note and how many projects use that version. To change one of yours, edit this body and send it whole to save_template_version with the version you read.',
+    'One document template, at its latest version or the one you ask for: its whole body as stored (`template`), the version’s note and how many projects use that version. To change one of yours, send patch_template the entries to change with the version you read; to rewrite much of it, send this body, edited, whole to save_template_version.',
     { title: 'Get a template', readOnly: true, idempotent: true },
     { templateId, version: version.optional().describe('The version to read; the latest when omitted.') },
     async (args) => {
@@ -294,7 +348,7 @@ export function registerTemplateTools(kit: ToolKit): void {
 
   tool(
     'save_template_version',
-    'Save the next version of one of your templates. Start from get_template’s `template`, change it, and send the whole body with the version you read as baseVersion: a save from an older version is refused (template_version_conflict), as is a body equal to it (no_changes). ' +
+    'Save the next version of one of your templates from its whole body; for a few entries use patch_template instead. Start from get_template’s `template`, change it, and send the whole body with the version you read as baseVersion: a save from an older version is refused (template_version_conflict), as is a body equal to it (no_changes). ' +
       'Keep every key and every `uid`: unknown keys are dropped, and a row without its uid reads as removed and added again. Rows you add need no uid. ' +
       'Locked rows stay: sections and scene fields with a role, the front matter keys the app reads (titolo, sistema, licenza…) and keys with a role cannot be removed, roles cannot move or be added, and a locked key keeps its name; a section with a role can be renamed. ' +
       'PDF options (`pdf`): in adventure templates, `print` on any section but the appendix, `newPage` and `sideColumn` only on sections without a role; in campaign templates, `print` and `newPage` on any section but the appendix, never `sideColumn`. The appendix never prints. ' +
@@ -309,24 +363,26 @@ export function registerTemplateTools(kit: ToolKit): void {
         .record(z.string(), z.unknown())
         .refine((body) => JSON.stringify(body).length <= BODY_MAX, `must be at most ${BODY_MAX} characters as JSON`)
         .describe('The whole template, as get_template answers it in `template`.'),
-      note: z.string().trim().max(NOTE_MAX).default('').describe('What this version changes, in a few words.'),
+      note,
     },
-    async (args) => {
-      const [base] = await accountTemplates(db, caller.userId, { id: args.templateId, version: args.baseVersion });
-      const saved = await orNoTemplate(() =>
-        saveTemplateVersion(db, caller.userId, args.templateId, {
-          baseVersion: args.baseVersion,
-          body: args.body,
-          note: versionNote(caller.clientName, args.note),
-        }),
-      );
-      return {
-        id: saved.id,
-        version: saved.version,
-        note: saved.note,
-        changes: base ? templateChanges(base, saved.body) : [],
-      };
+    async (args) => saveVersion(kit, args, () => args.body),
+  );
+
+  tool(
+    'patch_template',
+    'Change single entries of one of your templates and save the result as its next version: 1 to 50 changes, made in order, all or none. Read it first with get_template. ' +
+      '`path` is a list of keys, as in ["sections","Clima","requirement"] or ["limits","revelationClues"]. In the lists of rows (sections, meta, sceneFields, callouts, sheets.keys, style.forbidden) the next step names a row by its `uid`, else by its exact name: a section’s or a forbidden word’s `name`, a scene field’s `label`, a key’s `key`, a box’s `type`, or `type|meta`. Never by position. ' +
+      '`set` replaces a value or a whole row, or adds an absent optional key; `remove` takes out a row or an optional key; `add` puts `value` in the list the path names, at the end or `before` or `after` a row; `move` moves the row the path names `before` or `after` another. A list of plain values, such as a box’s `allowedIn`, is only set whole. `id`, `version`, `kind` and `copiedFrom` cannot change. ' +
+      'save_template_version’s rules apply: baseVersion must be the latest (template_version_conflict), the locked rows stay and the result must differ (no_changes). A path that names nothing, or a key the template does not have, is refused (unknown_path); a name two rows share needs a uid (ambiguous_path). The answer’s `changes` lists what changed, as save_template_version’s does; tables, sheets, the appendix, references and ids are not compared, so read the template again to check those.',
+    { title: 'Change entries of a template', readOnly: false, idempotent: false },
+    {
+      templateId,
+      baseVersion: version.describe('The version you read with get_template.'),
+      changes: z.array(change).min(1).max(CHANGES_MAX).describe('The changes, made in order.'),
+      note,
     },
+    // With no base to change, the empty body only reaches the refusal.
+    async (args) => saveVersion(kit, args, (base) => (base ? patched(base, args.changes as TemplateChangeRequest[]) : {})),
   );
 
   tool(

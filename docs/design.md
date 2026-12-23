@@ -364,6 +364,12 @@ README says how to connect it.
   account: for GPT Image and Nano Banana when it generates on the board,
   for Midjourney otherwise (#57, `generator-prompt-rules`; see «Asset
   board»).
+- **Templates** (#34, #74): Claude reads, copies and saves versions of the
+  account's document templates. `patch_template` changes single entries of
+  one and saves the next version under the same rules as
+  `save_template_version`; a row is named by its uid or name, never by its
+  position, and a key the schema would drop is refused. A minimum of 0 clues
+  or scenes per revelation turns that check off.
 - **Section-scoped edits:** Claude replaces one section, scene or sheet, or
   adds a scene. The edit carries the hash of the text Claude read, so text
   the user changed in between is never overwritten. Checks never refuse an
