@@ -169,7 +169,7 @@ describe('the endpoint', () => {
         // generate_image spends money and makes images at a provider
         // (connector-board-images design decision 12).
         expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'generate_image');
-        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'remove_image_prompt', 'remove_music_prompt', 'delete_template'].includes(tool.name));
+        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'replace_sections', 'remove_image_prompt', 'remove_music_prompt', 'delete_template'].includes(tool.name));
       }
     }
     const tools = await mcpListTools(s.app, s.tokens.access_token);
@@ -295,6 +295,8 @@ describe('who a tool acts as', () => {
     ['create_project', { title: 'Nuovo', category: 'one-shot' }],
     ['update_project', { title: 'Nuovo', status: 'complete' }],
     ['replace_section', { target: 'S1', markdown: '### S1. X', hash: '0'.repeat(64) }],
+    ['edit_section', { target: 'S1', oldText: 'La casa trema.', newText: 'X' }],
+    ['replace_sections', { sections: [{ target: 'S1', markdown: '### S1. X', hash: '0'.repeat(64) }] }],
     ['add_scene', { title: 'Nuova', markdown: '' }],
     ['add_todo', { items: ['Una cosa'] }],
     ['add_inspiration_item', { kind: 'note', text: 'Una nota', why: '' }],
@@ -332,6 +334,8 @@ describe('who a tool acts as', () => {
         ['get_project', {}],
         ['read_document', {}],
         ['update_project', { title: 'x' }],
+        ['edit_section', { target: 'S1', oldText: 'x', newText: 'y' }],
+        ['replace_sections', { sections: [{ target: 'S1', markdown: '### S1. X', hash: '0'.repeat(64) }] }],
         ['add_todo', { items: ['x'] }],
         ['add_brainstorm_entry', { title: 'x', ideas: [], decisions: [], rejected: [], questions: [] }],
       ] as const) {

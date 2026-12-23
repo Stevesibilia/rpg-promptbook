@@ -1,14 +1,18 @@
-import { parseAdventure, type Problem, type Template } from 'promptbook-format';
+import { parseAdventure, type Problem, type Template, type TemplateRef } from 'promptbook-format';
 import {
   findTarget,
+  LIMITS,
   partitionProblems,
+  pickTarget,
   readHidden,
   readMeta,
   targetsOf,
   templateOf,
   type HiddenEntry,
+  type FoundTarget,
   type Target,
 } from 'promptbook-project';
+import { z } from 'zod';
 import type { Db } from '../db.js';
 import { AppError } from '../errors.js';
 import { openLiveDocument } from '../live.js';
@@ -17,13 +21,21 @@ import { insertSnapshot, pruneClaudeSnapshots, snapshotThenWrite, textHash } fro
 import type { Sync } from '../sync.js';
 import { accountTemplates } from '../templates.js';
 import { ToolRefusal } from './errors.js';
+import type { ToolKit } from './tools.js';
 
-// Claude's edits of the prep document, one target at a time (connector design
-// decisions 5 and 13): never over text Claude has not read, always after a
+// Claude's edits of the prep document by target (connector design decisions 5
+// and 13, claude-document-edits design decisions D5 to D7): never over text Claude has not read, always after a
 // snapshot of the text it replaces, always through the live document; the
 // checks are reported, never a reason to refuse (#27).
 
 export const MARKDOWN_MAX = 100_000;
+
+// Whose edit it is and what it is written through; a ToolKit is one.
+interface Caller {
+  db: Db;
+  sync: Sync;
+  caller: { userId: string; grantId: string };
+}
 
 // A problem as a model reads it. One the user hid is still listed, marked:
 // `hidden` says how, and `until` when it is a snooze (hide-problems design
@@ -79,8 +91,7 @@ export function check(
   };
 }
 
-const inSpan = (problems: Problem[], from: number, to: number) =>
-  problems.filter((p) => p.range.start.offset >= from && p.range.start.offset <= to);
+const inSpan = (from: number, to: number) => (p: Problem) => p.range.start.offset >= from && p.range.start.offset <= to;
 
 export const CHANGED_SINCE_READ = () =>
   new AppError(409, 'changed_since_read', 'The section changed since you read it; read it again.');
@@ -88,8 +99,10 @@ export const CHANGED_SINCE_READ = () =>
 const targetList = (targets: Target[]) => targets.map((t) => ({ kind: t.kind, target: t.target, title: t.title }));
 
 // The one target a name finds, or the refusal that lists the valid ones.
-export function locate(text: string, template: Template, name: string): Target {
-  const found = findTarget(text, template, name);
+export const locate = (text: string, template: Template, name: string): Target =>
+  oneTarget(findTarget(text, template, name), name);
+
+function oneTarget(found: FoundTarget, name: string): Target {
   if (found.ok) return found.target;
   const names = found.targets.map((t) => t.target).join(', ');
   if (found.error === 'unknown_target') {
@@ -135,28 +148,29 @@ export const HEADING_LINE_MAX = 300;
 
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 
-function invalidMarkdown(message: string): ToolRefusal {
-  return new ToolRefusal(400, 'invalid_markdown', message, undefined, 'markdown');
+function invalidMarkdown(message: string, field = 'markdown'): ToolRefusal {
+  return new ToolRefusal(400, 'invalid_markdown', message, undefined, field);
 }
 
 // The new text must open with a heading of the target's level, and for a
 // scene with the same id.
-function checkHeading(markdown: string, target: Target): void {
+function checkHeading(markdown: string, target: Target, field?: string): void {
   const newline = markdown.indexOf('\n');
   const line = (newline === -1 ? markdown : markdown.slice(0, newline)).replace(/\r$/, '');
   if (line.length > HEADING_LINE_MAX) {
-    throw invalidMarkdown(`The heading line is longer than ${HEADING_LINE_MAX} characters.`);
+    throw invalidMarkdown(`The heading line is longer than ${HEADING_LINE_MAX} characters.`, field);
   }
   const heading = HEADING.exec(line);
   if (!heading || heading[1]!.length !== target.level) {
     throw invalidMarkdown(
       `The markdown must start with the target's heading, a level ${target.level} heading (${'#'.repeat(target.level)} …).`,
+      field,
     );
   }
   if (target.kind === 'scene' && /^S\d+$/i.test(target.target)) {
     const id = /^(S\d+)\b/i.exec(heading[2]!)?.[1];
     if (id?.toUpperCase() !== target.target.toUpperCase()) {
-      throw invalidMarkdown(`A scene keeps its id: the heading must start with ### ${target.target}.`);
+      throw invalidMarkdown(`A scene keeps its id: the heading must start with ### ${target.target}.`, field);
     }
   }
 }
@@ -171,90 +185,101 @@ interface Report {
   problems: ProblemOut[];
 }
 
-function report(
-  before: string,
-  after: string,
-  template: Template,
-  from: number,
-  to: number,
-  hidden: ReadonlyMap<string, HiddenEntry>,
-  now: Date,
-): Report {
+// The counts before and after, and a way to list the problems of the text
+// after that a test picks.
+function compare(before: string, after: string, { template, hidden, now }: PlanContext) {
   const old = check(before, template, hidden, now);
   const next = check(after, template, hidden, now);
-  return {
+  const counts: Omit<Report, 'problems'> = {
     errorsBefore: old?.errors ?? null,
     warningsBefore: old?.warnings ?? null,
     errors: next?.errors ?? null,
     warnings: next?.warnings ?? null,
-    problems: next ? inSpan(next.problems, from, to).map((p) => problemOut(p, next.hidden)) : [],
   };
+  const problems = (wanted: (p: Problem) => boolean): ProblemOut[] =>
+    next ? next.problems.filter(wanted).map((p) => problemOut(p, next.hidden)) : [];
+  return { counts, problems };
+}
+
+function report(before: string, after: string, from: number, to: number, context: PlanContext): Report {
+  const { counts, problems } = compare(before, after, context);
+  return { ...counts, problems: problems(inSpan(from, to)) };
 }
 
 // After the edit, the target must read as exactly the text written, so its
 // hash is the one undo checks: a new heading inside it, or a renamed one,
 // would leave the edit unfindable.
-function spanAfter(text: string, template: Template, name: string, from: number, to: number): Target {
-  const found = findTarget(text, template, name);
+function spanAfter(found: FoundTarget, from: number, to: number, field?: string): Target {
   if (!found.ok || found.target.from !== from || found.target.to !== to) {
     throw invalidMarkdown(
       'The markdown must be exactly one target: keep its heading as it is, and add no heading of the same or a higher level inside it.',
+      field,
     );
   }
   return found.target;
 }
 
-export interface EditResult {
+export interface EditResult extends Report {
   target: string;
   title: string;
   hash: string;
   snapshotId: string;
-  errorsBefore: number | null;
-  warningsBefore: number | null;
-  errors: number | null;
-  warnings: number | null;
-  problems: ProblemOut[];
 }
 
-interface Planned {
+// What a plan reads besides the text: the project's template, the hides as
+// the open clients have them, and one clock for the whole plan.
+interface PlanContext {
+  template: Template;
+  hidden: ReadonlyMap<string, HiddenEntry>;
+  now: Date;
+}
+
+interface Planned<Result> {
   text: string;
   label: string;
-  target: string;
-  beforeSection: string;
-  afterHash: string;
-  result: Omit<EditResult, 'snapshotId'>;
+  // The one target edited, which the user can undo; absent when the edit has
+  // no single one.
+  undo?: { target: string; beforeSection: string; afterHash: string };
+  result: Result;
 }
 
-// Snapshots the text the plan replaces and writes the planned text, once:
-// a text that moved after the plan was made is changed_since_read, and the
-// caller reads it again. `plan` runs on the live text, with the project's
-// template, and refuses by throwing.
-async function apply(
-  db: Db,
-  sync: Sync,
+interface Edit<Result> {
+  tool: 'replace_section' | 'add_scene' | 'edit_section' | 'replace_sections' | 'move_section';
+  // Runs on the live text and refuses by throwing.
+  plan: (text: string, context: PlanContext) => Planned<Result>;
+  // One attempt: a text that moved after the plan was made is
+  // changed_since_read. Without it the plan is made again on the new text,
+  // with every check in it.
+  once?: boolean;
+}
+
+const sameRef = (a: TemplateRef, b: TemplateRef) => a.id === b.id && a.version === b.version;
+
+// Snapshots the text the plan replaces and writes the planned text in one
+// transaction.
+async function apply<Result>(
+  { db, sync, caller }: Caller,
   project: ProjectRow,
-  userId: string,
-  grantId: string,
-  tool: 'replace_section' | 'add_scene',
-  plan: (text: string, hidden: ReadonlyMap<string, HiddenEntry>, now: Date, template: Template) => Planned,
-): Promise<EditResult> {
+  { tool, plan, once = false }: Edit<Result>,
+): Promise<Result & { snapshotId: string }> {
   // The account's templates, fetched before the write: the plan runs inside
   // it, on the live text and meta.
-  const extra = await accountTemplates(db, userId);
-  const live = await openLiveDocument(sync, project.id, userId);
+  const extra = await accountTemplates(db, caller.userId);
+  const live = await openLiveDocument(sync, project.id, caller.userId);
   try {
-    let planned!: Planned;
+    let planned!: Planned<Result>;
     let template!: Template;
+    let ref!: TemplateRef;
     const stored = await snapshotThenWrite(db, live, {
-      attempts: 1,
-      moved: CHANGED_SINCE_READ,
+      ...(once && { attempts: 1, moved: CHANGED_SINCE_READ }),
       next: (text) => {
-        // The hides as the open clients have them, and one clock for the
-        // whole plan.
-        template = templateOf(readMeta(live.doc), extra);
-        planned = plan(text, readHidden(live.doc), new Date(), template);
+        const meta = readMeta(live.doc);
+        ref = meta.template;
+        template = templateOf(meta, extra);
+        planned = plan(text, { template, hidden: readHidden(live.doc), now: new Date() });
         return planned.text;
       },
+      still: (doc) => sameRef(readMeta(doc).template, ref),
       snapshot: (text) =>
         insertSnapshot(db, {
           projectId: project.id,
@@ -263,10 +288,8 @@ async function apply(
           text,
           template,
           tool,
-          target: planned.target,
-          beforeSection: planned.beforeSection,
-          afterHash: planned.afterHash,
-          grantId,
+          ...planned.undo,
+          grantId: caller.grantId,
         }),
     });
     await pruneClaudeSnapshots(db, project.id);
@@ -278,48 +301,200 @@ async function apply(
 
 const labelOf = (target: string, title: string) => (title && title !== target ? `${target} · ${title}` : target);
 
+// The document with one target's text replaced, as replace_section and
+// edit_section write it.
+function planReplace(
+  text: string,
+  target: Target,
+  markdown: string,
+  context: PlanContext,
+  field?: string,
+): Planned<Omit<EditResult, 'snapshotId'>> {
+  checkHeading(markdown, target, field);
+  const next = text.slice(0, target.from) + markdown + text.slice(target.to);
+  const end = target.from + markdown.length;
+  const after = spanAfter(findTarget(next, context.template, target.target), target.from, end, field);
+  const afterHash = textHash(markdown);
+  return {
+    text: next,
+    label: labelOf(target.target, after.title),
+    undo: { target: target.target, beforeSection: text.slice(target.from, target.to), afterHash },
+    result: { target: target.target, title: after.title, hash: afterHash, ...report(text, next, target.from, end, context) },
+  };
+}
+
 export function replaceSection(
-  db: Db,
-  sync: Sync,
+  caller: Caller,
   project: ProjectRow,
-  userId: string,
-  grantId: string,
   input: { target: string; markdown: string; hash: string },
 ): Promise<EditResult> {
   const markdown = withoutTrailingBlanks(input.markdown);
-  return apply(db, sync, project, userId, grantId, 'replace_section', (text, hidden, now, template) => {
-    const target = locate(text, template, input.target);
-    const before = text.slice(target.from, target.to);
-    // The caller's hash, checked against the live text every time.
-    if (textHash(before) !== input.hash.toLowerCase()) throw CHANGED_SINCE_READ();
-    checkHeading(markdown, target);
-    const next = text.slice(0, target.from) + markdown + text.slice(target.to);
-    const end = target.from + markdown.length;
-    const after = spanAfter(next, template, target.target, target.from, end);
-    const reported = report(text, next, template, target.from, end, hidden, now);
-    const afterHash = textHash(markdown);
-    return {
-      text: next,
-      label: labelOf(target.target, after.title),
-      target: target.target,
-      beforeSection: before,
-      afterHash,
-      result: {
-        target: target.target,
-        title: after.title,
-        hash: afterHash,
-        ...reported,
-      },
-    };
+  return apply(caller, project, {
+    tool: 'replace_section',
+    once: true,
+    plan: (text, context) => {
+      const target = locate(text, context.template, input.target);
+      // The caller's hash, checked against the live text every time.
+      if (textHash(text.slice(target.from, target.to)) !== input.hash.toLowerCase()) throw CHANGED_SINCE_READ();
+      return planReplace(text, target, markdown, context);
+    },
+  });
+}
+
+// Where `part` occurs in `text`, overlapping matches counted: how many times,
+// and the first place. Knuth-Morris-Pratt: searching again from each match
+// is quadratic on a text that repeats itself.
+export function occurrences(text: string, part: string): { count: number; first: number } {
+  const back = new Int32Array(part.length);
+  for (let i = 1, k = 0; i < part.length; i++) {
+    while (k > 0 && part.charCodeAt(i) !== part.charCodeAt(k)) k = back[k - 1]!;
+    if (part.charCodeAt(i) === part.charCodeAt(k)) k++;
+    back[i] = k;
+  }
+  let count = 0;
+  let first = -1;
+  for (let i = 0, k = 0; i < text.length; i++) {
+    while (k > 0 && text.charCodeAt(i) !== part.charCodeAt(k)) k = back[k - 1]!;
+    if (text.charCodeAt(i) === part.charCodeAt(k)) k++;
+    if (k === part.length) {
+      if (count++ === 0) first = i - k + 1;
+      k = back[k - 1]!;
+    }
+  }
+  return { count, first };
+}
+
+const NO_CHANGES = (message: string) => new AppError(409, 'no_changes', message);
+
+// One passage of a target (D5). The old text is the guard, so no hash.
+export function editSection(
+  caller: Caller,
+  project: ProjectRow,
+  input: { target: string; oldText: string; newText: string },
+): Promise<EditResult> {
+  const { oldText, newText } = input;
+  return apply(caller, project, {
+    tool: 'edit_section',
+    plan: (text, context) => {
+      if (oldText === newText) throw NO_CHANGES('oldText and newText are the same.');
+      const target = locate(text, context.template, input.target);
+      const before = text.slice(target.from, target.to);
+      const { count, first } = occurrences(before, oldText);
+      if (count === 0) {
+        throw new ToolRefusal(
+          409,
+          'text_not_found',
+          `The old text is not in «${target.target}». Read it again with read_document and copy the passage exactly.`,
+          undefined,
+          'oldText',
+        );
+      }
+      if (count > 1) {
+        throw new ToolRefusal(
+          409,
+          'text_not_unique',
+          `The old text is in «${target.target}» ${count} times. Send a longer passage that is there once.`,
+          { count },
+          'oldText',
+        );
+      }
+      const markdown = withoutTrailingBlanks(before.slice(0, first) + newText + before.slice(first + oldText.length));
+      if (markdown === before) throw NO_CHANGES('The edit leaves the target as it is.');
+      return planReplace(text, target, markdown, context, 'newText');
+    },
+  });
+}
+
+export const SECTIONS_MAX = 20;
+// All the texts of one call together: under the 1 MB limit of a body.
+export const SECTIONS_MARKDOWN_MAX = 200_000;
+
+export interface SectionsResult extends Omit<Report, 'problems'> {
+  snapshotId: string;
+  sections: { target: string; title: string; hash: string; problems: ProblemOut[] }[];
+}
+
+// A refusal about one of several targets: its message names the target and
+// its field the item.
+function named<T>(name: string, index: number, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    const { details, field } = error instanceof ToolRefusal ? error : {};
+    const at = `sections[${index}]${field === undefined ? '' : `.${field}`}`;
+    throw new ToolRefusal(error.status, error.code, `«${name}»: ${error.message}`, details, at);
+  }
+}
+
+// Several targets in one write (D6): every target found and every hash
+// checked on the same text first, and all of them written or none.
+export function replaceSections(
+  caller: Caller,
+  project: ProjectRow,
+  input: { target: string; markdown: string; hash: string }[],
+): Promise<SectionsResult> {
+  const wanted = input.map((item, index) => ({ ...item, index, markdown: withoutTrailingBlanks(item.markdown) }));
+  return apply(caller, project, {
+    tool: 'replace_sections',
+    plan: (text, context) => {
+      const { template } = context;
+      const targets = targetsOf(text, template);
+      const edits = wanted.map((item) =>
+        named(item.target, item.index, () => {
+          const target = oneTarget(pickTarget(targets, template, item.target), item.target);
+          if (textHash(text.slice(target.from, target.to)) !== item.hash.toLowerCase()) throw CHANGED_SINCE_READ();
+          return { ...item, target };
+        }),
+      );
+      const inOrder = [...edits].sort((a, b) => a.target.from - b.target.from || b.target.to - a.target.to);
+      inOrder.forEach(({ target }, i) => {
+        const previous = inOrder[i - 1]?.target;
+        if (!previous || target.from >= previous.to) return;
+        const what =
+          previous.from === target.from ? `«${target.target}» is there twice` : `«${target.target}» is inside «${previous.target}»`;
+        throw new ToolRefusal(
+          400,
+          'overlapping_targets',
+          `The targets overlap: ${what}. Send each part of the document once.`,
+          { targets: [previous.target, target.target] },
+          'sections',
+        );
+      });
+      for (const { target, markdown, index } of edits) named(target.target, index, () => checkHeading(markdown, target));
+
+      // Where each new text starts: the earlier ones moved it.
+      const starts = new Map<number, number>();
+      let next = text;
+      let moved = 0;
+      for (const { target, markdown, index } of inOrder) {
+        starts.set(index, target.from + moved);
+        moved += markdown.length - (target.to - target.from);
+      }
+      for (const { target, markdown } of [...inOrder].reverse()) {
+        next = next.slice(0, target.from) + markdown + next.slice(target.to);
+      }
+      const after = targetsOf(next, template);
+      const { counts, problems } = compare(text, next, context);
+      const sections = edits.map(({ target, markdown, index }) => {
+        const from = starts.get(index)!;
+        const end = from + markdown.length;
+        const { title } = named(target.target, index, () => spanAfter(pickTarget(after, template, target.target), from, end));
+        return { target: target.target, title, hash: textHash(markdown), problems: problems(inSpan(from, end)) };
+      });
+      const names = inOrder.map(({ target }) => target.target).join(', ');
+      return {
+        text: next,
+        label: `${edits.length} ${edits.length === 1 ? 'section' : 'sections'}: ${names}`,
+        result: { ...counts, sections },
+      };
+    },
   });
 }
 
 export function addScene(
-  db: Db,
-  sync: Sync,
+  caller: Caller,
   project: ProjectRow,
-  userId: string,
-  grantId: string,
   input: { title: string; markdown: string },
 ): Promise<EditResult> {
   if (project.category === 'campaign') {
@@ -327,7 +502,8 @@ export function addScene(
   }
   const body = withoutLeadingBlankLines(withoutTrailingBlanks(input.markdown));
   const title = input.title.trim();
-  return apply(db, sync, project, userId, grantId, 'add_scene', (text, hidden, now, template) => {
+  const plan = (text: string, context: PlanContext): Planned<Omit<EditResult, 'snapshotId'>> => {
+    const { template } = context;
     if (template.kind !== 'adventure') {
       throw new AppError(400, 'not_an_adventure', 'A campaign has no scenes; add_scene works on adventures and one-shots.');
     }
@@ -351,15 +527,13 @@ export function addScene(
     const next = `${text.slice(0, at)}\n\n${scene}${text.slice(at)}`;
     const from = at + 2;
     const end = from + scene.length;
-    const after = spanAfter(next, template, id, from, end);
-    const reported = report(text, next, template, from, end, hidden, now);
+    const after = spanAfter(findTarget(next, template, id), from, end);
+    const reported = report(text, next, from, end, context);
     const afterHash = textHash(scene);
     return {
       text: next,
       label: labelOf(id, after.title),
-      target: id,
-      beforeSection: '',
-      afterHash,
+      undo: { target: id, beforeSection: '', afterHash },
       result: {
         target: id,
         title: after.title,
@@ -367,5 +541,47 @@ export function addScene(
         ...reported,
       },
     };
-  });
+  };
+  return apply(caller, project, { tool: 'add_scene', once: true, plan });
+}
+
+const HIDDEN_COUNTS =
+  'Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.';
+
+export function registerEditTools(kit: ToolKit): void {
+  const { projectId, requiredText, hash } = kit.schemas;
+  const target = requiredText(LIMITS.name).describe('The target as read_document named it.');
+  const markdown = z.string().min(1, 'is required').max(MARKDOWN_MAX).describe('The new text, heading included.');
+
+  kit.tool(
+    'edit_section',
+    'Replace one passage of one target of a project’s prep document (a section, a scene, a sheet, the pregenerated characters block or one pregenerated character; a heading of a campaign), for a small change: no hash, and the rest of the target is not sent. oldText must be in the target exactly once, copied character by character from read_document, line breaks included: otherwise the call is refused with text_not_found or text_not_unique, and a longer passage makes it unique. newText may be empty, to delete the passage. The heading stays, as in replace_section. In an adventure or a one-shot the result reports the errors and warnings before and after, and the problems in the target: problems are reported, never refused. A snapshot is kept first, and the user can undo the edit. ' +
+      HIDDEN_COUNTS,
+    { title: 'Edit a passage', readOnly: false, idempotent: false },
+    {
+      projectId,
+      target,
+      oldText: z.string().min(1, 'is required').max(MARKDOWN_MAX).describe('The passage to replace, exactly as it is.'),
+      newText: z.string().max(MARKDOWN_MAX).describe('What to write in its place.'),
+    },
+    async (args) => editSection(kit, await kit.projectOf(args.projectId), args),
+  );
+
+  kit.tool(
+    'replace_sections',
+    `Replace several targets of a project’s prep document in one call, 1 to ${SECTIONS_MAX}, each as replace_section does: its whole new text, heading included, and the hash you read. All are written, or none: when one is refused the message names it and nothing changes. Targets that overlap (the Pregenerati block and one of its characters, a section and one of its scenes) are refused with overlapping_targets. The texts together take at most ${SECTIONS_MARKDOWN_MAX} characters. The result has the counts before and after, and each target’s new hash and problems. One snapshot is kept first for the whole call, and the user can restore it from History. ${HIDDEN_COUNTS}`,
+    { title: 'Replace several sections', readOnly: false, idempotent: false, destructive: true },
+    {
+      projectId,
+      sections: z
+        .array(z.strictObject({ target, markdown, hash }))
+        .min(1)
+        .max(SECTIONS_MAX)
+        .refine(
+          (sections) => sections.reduce((n, item) => n + item.markdown.length, 0) <= SECTIONS_MARKDOWN_MAX,
+          `the texts must be at most ${SECTIONS_MARKDOWN_MAX} characters together`,
+        ),
+    },
+    async (args) => replaceSections(kit, await kit.projectOf(args.projectId), args.sections),
+  );
 }

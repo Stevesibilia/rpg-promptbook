@@ -18,8 +18,8 @@
 
 ## 3. edit_section and replace_sections
 
-- [ ] 3.1 `edit_section` (D5) and `replace_sections` (D6).
-- [ ] 3.2 Tests: found once, never, twice, overlapping; undo after an edit;
+- [x] 3.1 `edit_section` (D5) and `replace_sections` (D6).
+- [x] 3.2 Tests: found once, never, twice, overlapping; undo after an edit;
       a heading broken by the edit; three targets written with one snapshot;
       a stale hash in the last one changes nothing; overlapping targets; a
       campaign.
