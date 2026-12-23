@@ -48,7 +48,8 @@ import type { McpCaller, McpDeps } from './server.js';
 // acts as the grant's user, on that user's projects only and never on one in
 // the bin. Write tools need read_write. No tool writes the seed, ticks or
 // removes a to-do item, or deletes anything: those are the user's, in the
-// app. The exceptions are remove_image_prompt (image-categories design
+// app. trash_project (claude-history-tools design decision 6) only moves a
+// project to the bin, which the user restores it from. The exceptions are remove_image_prompt (image-categories design
 // decision 5), which removes an image prompt and never a file, and
 // delete_template (template-connector design decision 1), which deletes a
 // document template no project uses.
@@ -80,6 +81,7 @@ export const TOOL_NAMES = [
   'update_brainstorm_entry',
   'list_snapshots',
   'restore_snapshot',
+  'trash_project',
   'get_board',
   'set_scene_prompts',
   'add_image_prompt',

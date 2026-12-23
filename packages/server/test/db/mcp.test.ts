@@ -169,7 +169,7 @@ describe('the endpoint', () => {
         // generate_image spends money and makes images at a provider
         // (connector-board-images design decision 12).
         expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'generate_image');
-        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'remove_image_prompt', 'remove_music_prompt', 'delete_template', 'restore_snapshot'].includes(tool.name));
+        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'remove_image_prompt', 'remove_music_prompt', 'delete_template', 'restore_snapshot', 'trash_project'].includes(tool.name));
       }
     }
     const tools = await mcpListTools(s.app, s.tokens.access_token);

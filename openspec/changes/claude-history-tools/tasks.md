@@ -20,8 +20,8 @@
 
 ## 3. Bin
 
-- [ ] 3.1 `trash_project` (D6).
-- [ ] 3.2 Tests: out of `list_projects`, in the app's bin and restorable
+- [x] 3.1 `trash_project` (D6).
+- [x] 3.2 Tests: out of `list_projects`, in the app's bin and restorable
       there; an open client is told and disconnected; a second call is
       `not_found`; a campaign's adventure stays.
 

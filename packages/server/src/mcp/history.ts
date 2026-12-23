@@ -1,6 +1,7 @@
 import { LIMITS, readHidden, readLog, updateLogEntry, type LogEntry, type LogEntryPatch } from 'promptbook-project';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
+import { BIN_DAYS, binProject } from '../projects.js';
 import { getSnapshot, listSnapshots, restoreSnapshot, snapshotKinds } from '../snapshots.js';
 import { templateOfDoc } from '../templates.js';
 import { check } from './edits.js';
@@ -8,7 +9,7 @@ import type { ToolKit } from './tools.js';
 
 // A project's history and its end as tools (claude-history-tools design):
 // Claude lists and restores snapshots as History does in the app, and
-// corrects the brainstorm entries it wrote.
+// corrects the brainstorm entries it wrote, and moves a project to the bin.
 
 const SNAPSHOTS_LIMIT = 20;
 const DAY_MS = 86_400_000;
@@ -110,6 +111,25 @@ export function registerHistoryTools({ tool, projectOf, docOf, write, db, sync, 
         errors: checked?.errors ?? null,
         warnings: checked?.warnings ?? null,
       };
+    },
+  );
+
+  // The bin. No tool restores from it or empties it: those are the user's.
+
+  tool(
+    'trash_project',
+    `Move a project to the bin. Only when the user asks to bin this project by name; never to tidy up on your own. The user can restore it from the app’s bin within ${BIN_DAYS} days; nothing here restores it. A campaign’s adventures stay and stand alone.`,
+    { title: 'Move a project to the bin', readOnly: false, idempotent: false, destructive: true },
+    { projectId },
+    async (args) => {
+      // As DELETE /api/projects/:id: to the bin, then whoever has it open is
+      // told and disconnected.
+      const project = await projectOf(args.projectId);
+      if (!(await binProject(db, caller.userId, project.id))) {
+        throw new AppError(404, 'not_found', 'No project with that id. list_projects shows the ones you can use.');
+      }
+      sync.closeProject(project.id);
+      return { id: project.id, title: project.title, keptDays: BIN_DAYS };
     },
   );
 }

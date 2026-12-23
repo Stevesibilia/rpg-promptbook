@@ -208,3 +208,43 @@ describe('the brainstorm log', () => {
     expect(await log(s)).toEqual(before);
   });
 });
+
+describe('the bin', () => {
+  const listed = async (s: Setup) => ((await s.call('list_projects')).value as { id: string }[]).map((p) => p.id);
+  const inBin = async (s: Setup) =>
+    (await s.app.inject({ method: 'GET', url: '/api/projects?bin=1', headers: s.headers }))
+      .json()
+      .projects.map((p: { id: string }) => p.id);
+
+  it('moves a project to the app’s bin, tells an open client, and the user restores it there', async () => {
+    const s = await setup();
+    const client = connect(await listen(s.app), s.id, { token: s.session });
+    await synced(client);
+    client.doc.getText('document').insert(0, 'Scritto ora. ');
+    await waitFor(
+      () => readDocument(s.app.sync.liveDocument(s.id)!).startsWith('Scritto ora. '),
+      'the typing to arrive',
+    );
+    const outcome = await s.call('trash_project', { projectId: s.id });
+    expect(outcome.value).toEqual({ id: s.id, title: "L'Ancora di Sabaoth", keptDays: 30 });
+    await waitFor(() => client.stateless.includes(JSON.stringify({ type: 'deleted' })), 'the client to be told');
+    await waitFor(() => s.app.sync.liveDocument(s.id) === null, 'the client to be disconnected');
+    // The store that follows the disconnect does not bring the project back.
+    expect(await storedText(s.id)).toContain('Scritto ora. ');
+    expect(await listed(s)).toEqual([]);
+    expect(await inBin(s)).toEqual([s.id]);
+    expect((await s.call('trash_project', { projectId: s.id })).error?.code).toBe('not_found');
+    const restored = await s.app.inject({ method: 'POST', url: `/api/projects/${s.id}/restore`, headers: s.headers });
+    expect(restored.statusCode).toBe(200);
+    expect(await listed(s)).toEqual([s.id]);
+  });
+
+  it('keeps a campaign’s adventure when the campaign goes to the bin', async () => {
+    const s = await setup();
+    const campaign = await s.newProject(ORIGINAL, 'campaign');
+    const adventure = await s.newProject(ORIGINAL, 'adventure', campaign);
+    expect((await s.call('trash_project', { projectId: campaign })).error).toBeUndefined();
+    expect((await listed(s)).sort()).toEqual([s.id, adventure].sort());
+    expect((await s.call('get_project', { projectId: adventure })).value.campaign).toBeNull();
+  });
+});
