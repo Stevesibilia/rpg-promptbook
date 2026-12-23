@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { defineTemplate, parseAdventure, templates } from '../src/index.js';
 import { parse } from './helpers.js';
 import { base, change, codes, expectCase, type Case } from './checks.helpers.js';
 
@@ -259,6 +260,26 @@ describe('sheet, clue, appendix, limit and style checks', () => {
       change('- **R1.** La verità. (I1, I2, I3)', '- **R1.** La verità. (I1, I2, I3)\n- **R2.** Altro. (I1, I2)'),
     ).problems.find((p) => p.code === 'clue.revelation.count')!.message;
     expect(message).toBe('R2 has 2 clues (minimum 3).');
+  });
+
+  it('turns the clue and scene minimums off at 0, not the missing revelation', () => {
+    const off = defineTemplate({
+      ...templates.avventura,
+      limits: { ...templates.avventura.limits, revelationClues: 0, revelationScenes: 0 },
+    });
+    const check = (doc: string) => codes(parseAdventure(doc, { template: off }).problems);
+    // R2 has no clue at all; R1's clues are all in one scene.
+    const none = change('- **R1.** La verità. (I1, I2, I3)', '- **R1.** La verità. (I1, I2, I3)\n- **R2.** Altro.');
+    const oneScene = change(s2Clue, '').replace(
+      '- **I2.** Una voce dietro la porta. (R1)',
+      `- **I2.** Una voce dietro la porta. (R1)\n${s2Clue}`,
+    );
+    for (const doc of [none, oneScene]) {
+      expect(check(doc).filter((code) => code.startsWith('clue.revelation.'))).toEqual([]);
+    }
+    expect(codes(parse(none).problems)).toContain('clue.revelation.count');
+    expect(codes(parse(oneScene).problems)).toContain('clue.revelation.scenes');
+    expect(check(change(s2Clue, '- **I3.** Un graffio sul muro. (R9)'))).toContain('clue.revelation.missing');
   });
 
   it('reports every dash, not the first only', () => {

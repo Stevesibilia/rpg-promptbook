@@ -34,6 +34,12 @@ export {
 } from './template/registry.js';
 export { templateChanges, type TemplateChange } from './template/changes.js';
 export {
+  patchTemplate,
+  TemplatePatchError,
+  type TemplateChangeRequest,
+  type TemplatePatchCode,
+} from './template/patch.js';
+export {
   inheritUids,
   isLocked,
   lockViolations,

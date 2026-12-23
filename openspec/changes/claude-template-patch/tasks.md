@@ -2,9 +2,9 @@
 
 ## 1. promptbook-format
 
-- [ ] 1.1 Limits of 0 (D6), with tests: 0 clues and 0 scenes report nothing,
+- [x] 1.1 Limits of 0 (D6), with tests: 0 clues and 0 scenes report nothing,
       a missing revelation is still an error, a negative number is refused.
-- [ ] 1.2 `patchTemplate` (D1 to D3), exported, with tests: each change on
+- [x] 1.2 `patchTemplate` (D1 to D3), exported, with tests: each change on
       sections, fields, boxes, keys and limits; by uid and by name; before
       and after; unknown and ambiguous names; the protected keys;
       `__proto__`; the input left as it was.

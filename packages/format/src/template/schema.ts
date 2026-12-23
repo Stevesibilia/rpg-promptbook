@@ -172,9 +172,10 @@ const adventureSchema = z
       synopsisWords: wordRange,
       preambleWords: z.int().positive(),
       reminders: z.int().positive(),
-      // Clues a revelation needs, and the scenes they must be spread over.
-      revelationClues: z.int().positive(),
-      revelationScenes: z.int().positive(),
+      // Clues a revelation needs, and the scenes they must be spread over;
+      // 0 turns the check off.
+      revelationClues: z.int().nonnegative(),
+      revelationScenes: z.int().nonnegative(),
     }),
     style: z.object({
       forbidden: z.array(z.object({ text: z.string().min(1), name: label })),

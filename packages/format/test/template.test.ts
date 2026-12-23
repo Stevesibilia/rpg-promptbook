@@ -142,6 +142,18 @@ describe('shipped template, limits', () => {
 });
 
 describe('defineTemplate', () => {
+  it('takes 0 for the clues and scenes of a revelation, and no less', () => {
+    const limits = (revelationClues: number, revelationScenes: number) => ({
+      ...copy(),
+      limits: { ...copy().limits, revelationClues, revelationScenes },
+    });
+    expect(defineTemplate(limits(0, 0)).kind).toBe('adventure');
+    expect(failure(limits(-1, -1)).issues.map((issue) => issue.split(':')[0])).toEqual([
+      'limits.revelationClues',
+      'limits.revelationScenes',
+    ]);
+  });
+
   it('returns a valid definition unchanged', () => {
     expect(defineTemplate(copy())).toEqual(templates.avventura);
   });
