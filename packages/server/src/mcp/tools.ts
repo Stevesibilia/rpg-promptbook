@@ -60,6 +60,7 @@ export const TOOL_NAMES = [
   'get_template',
   'duplicate_template',
   'save_template_version',
+  'patch_template',
   'delete_template',
   'update_project_template',
   'get_outline',
@@ -94,7 +95,7 @@ export const INSTRUCTIONS = [
   'Promptbook holds the prep of tabletop role-playing games: campaigns, adventures and one-shots.',
   `${READ_LOG_FIRST} At the end of a brainstorm, write one entry with add_brainstorm_entry: the ideas, the decisions, the rejected ideas with why, and the open questions.`,
   'To edit the prep document, read the section first with read_document, then send replace_section the hash you read, keeping the heading and its column mark ({principale} or {laterale}) when it has one. The template’s field names (Luogo e momento, [!leggi]…) stay in Italian.',
-  'Document templates set a project’s sections, scene fields and boxes. To change one, read it with get_template, then send save_template_version the whole template with the version you read; built-ins are read-only, so duplicate_template first. Projects keep their version until update_project_template moves them.',
+  'Document templates set a project’s sections, scene fields and boxes. To change one, read it with get_template, then send patch_template the entries to change with the version you read, or save_template_version the whole template for a large rewrite; built-ins are read-only, so duplicate_template first. Projects keep their version until update_project_template moves them.',
   'For a board’s prompts, read get_board first. Image prompts come in five categories: Scenes (any number per scene), General, PCs, NPCs and Handouts (a name and a prompt each); add them with add_image_prompt, change them with update_image_prompt. Write them with the rules get_board gives in imageRules: for GPT Image and Nano Banana when the account generates on the board, for Midjourney otherwise. A campaign’s board has no scenes: General, PCs, NPCs and Handouts, and General music for the whole campaign. Music is one Suno prompt per scene, written with set_scene_prompts, plus any number of General music prompts for the whole adventure or campaign (a main theme, combat, ambience), written with add_music_prompt and update_music_prompt. generate_image makes images on a prompt and spends the user’s money; attach_atelier_image puts an image already in Atelier on a prompt.',
 ].join('\n');
 

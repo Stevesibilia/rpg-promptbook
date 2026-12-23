@@ -11,8 +11,8 @@
 
 ## 2. Server
 
-- [ ] 2.1 `patch_template` (D4, D5) and the descriptions (D9).
-- [ ] 2.2 Tests in `mcp-templates.test.ts`: a saved version with its
+- [x] 2.1 `patch_template` (D4, D5) and the descriptions (D9).
+- [x] 2.2 Tests in `mcp-templates.test.ts`: a saved version with its
       `changes`; an old base; a locked row removed; an unknown key; the
       second of two changes failing saves nothing; a built-in; a read grant;
       another user's template; D8.

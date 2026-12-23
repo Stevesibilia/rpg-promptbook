@@ -75,7 +75,7 @@ async function createProject(s: Setup, body: Record<string, unknown>) {
 }
 
 describe('the template tools in the list', () => {
-  it('lists two read tools, three write tools and one destructive write tool', async () => {
+  it('lists two read tools, four write tools and one destructive write tool', async () => {
     const s = await setup();
     const tools = await s.list();
     const hints = (name: string) => {
@@ -86,6 +86,7 @@ describe('the template tools in the list', () => {
     expect(hints('get_template')).toEqual([true, true, false, false]);
     expect(hints('duplicate_template')).toEqual([false, false, false, false]);
     expect(hints('save_template_version')).toEqual([false, false, false, false]);
+    expect(hints('patch_template')).toEqual([false, false, false, false]);
     expect(hints('delete_template')).toEqual([false, true, true, false]);
     expect(hints('update_project_template')).toEqual([false, true, false, false]);
     expect(tools.find((t) => t.name === 'create_project')!.inputSchema?.properties).toHaveProperty('template');
@@ -350,12 +351,143 @@ describe('saving a version', () => {
     const writes: [string, Record<string, unknown>][] = [
       ['duplicate_template', { from: { id: 'avventura' }, name: 'x' }],
       ['save_template_version', { templateId: 't-0000000000', baseVersion: 1, body: {} }],
+      ['patch_template', { templateId: 't-0000000000', baseVersion: 1, changes: [{ op: 'remove', path: ['system'] }] }],
       ['delete_template', { templateId: 't-0000000000' }],
       ['update_project_template', { projectId: 'x' }],
     ];
     for (const [name, args] of writes) expect((await errorOf(s, name, args))?.code, name).toBe('insufficient_scope');
     expect((await s.call('list_templates')).isError).toBe(false);
     expect((await s.call('get_template', { templateId: 'avventura' })).isError).toBe(false);
+  });
+});
+
+describe('changing single entries', () => {
+  const clima = { name: 'Clima', requirement: 'required' };
+
+  // «Avventura Kulthos» v2, with the section «Clima» after «Premessa».
+  async function withClima(s: Setup) {
+    const { id, v1 } = await kulthos(s);
+    await s.value('patch_template', {
+      templateId: id,
+      baseVersion: 1,
+      changes: [
+        { op: 'add', path: ['sections'], value: { name: 'Premessa', requirement: 'optional' } },
+        { op: 'add', path: ['sections'], value: clima, after: 'Premessa' },
+      ],
+    });
+    const v2 = (await s.value('get_template', { templateId: id })).template as AdventureTemplate;
+    return { id, v1, v2 };
+  }
+
+  it('saves one requirement changed as the next version, and lists it', async () => {
+    const s = await setup();
+    const { id, v2 } = await withClima(s);
+    const saved = await s.value('patch_template', {
+      templateId: id,
+      baseVersion: 2,
+      changes: [{ op: 'set', path: ['sections', 'Clima', 'requirement'], value: 'optional' }],
+      note: 'clima',
+    });
+    expect(saved).toEqual({
+      id,
+      version: 3,
+      note: 'via Claude: clima',
+      changes: [{ kind: 'changed', what: 'section', label: 'Clima', detail: 'requirement', before: 'required', after: 'optional' }],
+    });
+    const v3 = (await s.value('get_template', { templateId: id })).template as AdventureTemplate;
+    expect(v3).toEqual({
+      ...v2,
+      version: 3,
+      sections: v2.sections.map((x) => (x.name === 'Clima' ? { ...x, requirement: 'optional' } : x)),
+    });
+  });
+
+  it('moves a section, every row keeping its uid; gives an added row one; takes a limit of 0', async () => {
+    const s = await setup();
+    const { id, v2 } = await withClima(s);
+    expect(v2.sections.find((x) => x.name === 'Clima')!.uid).toMatch(/^[0-9a-f-]{36}$/);
+    const saved = await s.value('patch_template', {
+      templateId: id,
+      baseVersion: 2,
+      changes: [
+        { op: 'move', path: ['sections', 'Clima'], before: 'Premessa' },
+        { op: 'set', path: ['limits', 'revelationClues'], value: 0 },
+      ],
+    });
+    expect(saved.changes).toHaveLength(2);
+    const v3 = (await s.value('get_template', { templateId: id })).template as AdventureTemplate;
+    expect(v3.sections.slice(-2).map((x) => x.name)).toEqual(['Clima', 'Premessa']);
+    const uids = (t: AdventureTemplate) => Object.fromEntries(t.sections.map((x) => [x.name, x.uid]));
+    expect(uids(v3)).toEqual(uids(v2));
+    expect(v3.limits.revelationClues).toBe(0);
+  });
+
+  it('refuses the whole call and saves nothing', async () => {
+    const s = await setup();
+    const { id, v2 } = await withClima(s);
+    const patch = (changes: unknown[], baseVersion = 2) =>
+      errorOf(s, 'patch_template', { templateId: id, baseVersion, changes });
+    const optional = { op: 'set', path: ['sections', 'Clima', 'requirement'], value: 'optional' };
+
+    // The second of two changes removes a locked section.
+    expect(await patch([optional, { op: 'remove', path: ['sections', 'Scene'] }])).toEqual({
+      code: 'invalid_template',
+      message: 'body: section «Scene» is locked: it cannot be removed.',
+    });
+    // The second names nothing.
+    expect(await patch([optional, { op: 'remove', path: ['sections', 'Meteo'] }])).toMatchObject({
+      code: 'unknown_path',
+      message: expect.stringContaining('change 2: no row of sections is «Meteo»'),
+    });
+    // A key the schema would drop, beside a change that is good.
+    expect(await patch([optional, { op: 'set', path: ['sections', 'Clima', 'colour'], value: 'red' }])).toMatchObject({
+      code: 'unknown_path',
+    });
+    expect(await patch([{ op: 'add', path: ['sections'], value: { ...clima, name: 'Meteo', colour: 'red' } }])).toMatchObject({
+      code: 'unknown_path',
+      message: 'sections > Meteo > colour: the adventure template has no such key.',
+    });
+    expect(await patch([{ op: 'set', path: ['kind'], value: 'campaign' }])).toMatchObject({ code: 'invalid_change' });
+    expect(await patch([{ op: 'set', path: ['sections', 'Clima', 'requirement'], value: 'sometimes' }])).toMatchObject({
+      code: 'invalid_template',
+    });
+    expect(await patch([{ op: 'set', path: ['sections', 'Clima', 'requirement'], value: 'required' }])).toMatchObject({
+      code: 'no_changes',
+    });
+    expect(
+      await patch([{ op: 'add', path: ['style', 'forbidden'], value: { text: 'x'.repeat(100_000), name: 'x' } }]),
+    ).toMatchObject({ code: 'invalid_template', message: expect.stringContaining('at most 100000 characters') });
+    // Version 1 is not the latest.
+    expect(await patch([{ op: 'set', path: ['limits', 'reminders'], value: 7 }], 1)).toMatchObject({
+      code: 'template_version_conflict',
+    });
+    expect(await patch([optional], 9)).toMatchObject({ code: 'template_version_conflict' });
+
+    // By their schema: no change, too many, an unknown operation.
+    for (const changes of [[], Array.from({ length: 51 }, () => optional), [{ op: 'rename', path: ['name'] }]]) {
+      expect((await s.call('patch_template', { templateId: id, baseVersion: 2, changes })).isError).toBe(true);
+    }
+    expect(await rows(id)).toHaveLength(2);
+    expect((await s.value('get_template', { templateId: id })).template).toEqual(v2);
+  });
+
+  it('refuses a built-in, an unknown template and another user’s', async () => {
+    const s = await setup();
+    const { id } = await kulthos(s);
+    const changes = [{ op: 'set', path: ['limits', 'reminders'], value: 7 }];
+    const refused = async (templateId: string) =>
+      expect(await errorOf(s, 'patch_template', { templateId, baseVersion: 1, changes }), templateId).toMatchObject({
+        code: 'not_found',
+        message: 'No template with that id and version. list_templates shows yours.',
+      });
+    await refused('avventura');
+    await refused('t-0000000000');
+    const other = await db.queryOne<{ id: string }>(
+      "insert into users (username, display_name, password_hash) values ('other', 'Other', 'x') returning id",
+    );
+    await db.query('update document_templates set user_id = $1 where id = $2', [other!.id, id]);
+    await refused(id);
+    expect(await rows(id)).toHaveLength(1);
   });
 });
 
