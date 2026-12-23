@@ -283,6 +283,12 @@ export function setStatus(doc: Y.Doc, status: Status): void {
   doc.transact(() => metaOf(doc).set('status', status));
 }
 
+// The game system by its name, '' for none. The front matter's `sistema` is
+// a separate value: callers that change one write the other.
+export function setSystem(doc: Y.Doc, system: string): void {
+  doc.transact(() => metaOf(doc).set('system', system));
+}
+
 // Null makes the project stand-alone. A campaign never belongs to one.
 export function setCampaign(doc: Y.Doc, campaignId: string | null): void {
   if (campaignId !== null && readMeta(doc).category === 'campaign') {
@@ -815,14 +821,16 @@ export function addLogEntry(doc: Y.Doc, input: LogEntryInput): LogEntry {
   return entry;
 }
 
-export type LogEntryPatch = Partial<Pick<LogEntry, 'title' | 'ideas' | 'decisions' | 'rejected' | 'questions'>>;
+export type LogEntryPatch = Partial<Pick<LogEntry, 'at' | 'title' | 'ideas' | 'decisions' | 'rejected' | 'questions'>>;
 
 export function updateLogEntry(doc: Y.Doc, id: string, patch: LogEntryPatch): void {
   checkLogEntry(patch);
+  if (patch.at !== undefined) checkAt(patch.at);
   doc.transact(() => {
     const found = findIn(logOf(doc), id);
     if (!found) throw new Error(`No brainstorm entry ${id}`);
     patchItem(found.item, {
+      at: patch.at,
       title: patch.title,
       ideas: patch.ideas && [...patch.ideas],
       decisions: patch.decisions && [...patch.decisions],

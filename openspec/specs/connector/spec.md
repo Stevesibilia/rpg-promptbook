@@ -180,18 +180,9 @@ and a message a model can act on, never a stack trace.
 
 ### Requirement: Tools
 
-The endpoint SHALL offer `list_projects`, `get_project`, `create_project`,
-`get_outline`, `read_document`, `replace_section`, `add_scene`, `list_todo`,
-`add_todo`, `get_inspiration`, `add_inspiration_item`, `list_research`,
-`get_research_note`, `save_research_note`, `add_research_topic`,
-`get_brainstorm_log`, `add_brainstorm_entry`, `get_board`,
-`set_scene_prompts`, `add_image_prompt`, `update_image_prompt`,
-`remove_image_prompt`, `add_music_prompt`, `update_music_prompt`,
-`remove_music_prompt`, `generate_image`, `attach_atelier_image`,
-`list_templates`, `get_template`, `duplicate_template`,
-`save_template_version`, `delete_template` and `update_project_template`,
-with input schemas, descriptions and annotations. No tool SHALL write the
-seed, tick or remove to-do items, or delete anything, except
+The endpoint SHALL offer the tools this specification names, with input
+schemas, descriptions and annotations. No tool SHALL write the seed, tick or
+remove to-do items, or delete anything for good, except
 `remove_image_prompt`, which removes an image prompt and never a file,
 `remove_music_prompt`, which removes a General music prompt and never a
 file, and `delete_template`, which deletes a document template no project
@@ -217,11 +208,11 @@ without a reload.
 #### Scenario: Board tools listed
 
 - **WHEN** a client lists the endpoint's tools
-- **THEN** the list holds thirty-three tools: `get_board` as a read tool,
-  `set_scene_prompts`, `add_image_prompt`, `update_image_prompt`,
-  `add_music_prompt`, `update_music_prompt`, `generate_image` and
-  `attach_atelier_image` as write tools, and `remove_image_prompt` and
-  `remove_music_prompt` as destructive write tools
+- **THEN** the list holds `get_board` as a read tool, `set_scene_prompts`,
+  `add_image_prompt`, `update_image_prompt`, `add_music_prompt`,
+  `update_music_prompt`, `generate_image` and `attach_atelier_image` as write
+  tools, and `remove_image_prompt` and `remove_music_prompt` as destructive
+  write tools
 
 ### Requirement: Section-scoped edits
 
@@ -928,3 +919,129 @@ read at every call, so a key saved or deleted takes effect at the next one.
 
 - **WHEN** the account deletes its key and calls `get_board` again
 - **THEN** `imageRules.style` is `midjourney`
+
+### Requirement: Updating a project's details through the connector
+
+`update_project` SHALL change a project's title, status and front matter
+fields, any of them in one call. A title SHALL be written both as the
+project's title and in the front matter key with the role `title`. The front
+matter key with the role `system` SHALL also set the project's system. Only
+keys of the project's template SHALL be accepted. Every other line of the
+document SHALL keep its bytes. Front matter that cannot be read SHALL be
+refused with `invalid_front_matter`. A snapshot SHALL be stored first when
+the text changes.
+
+#### Scenario: Project renamed
+
+- **WHEN** a project is open in the app and Claude calls `update_project`
+  with the title «La fiera di Catania»
+- **THEN** the open app, the projects list and the front matter's `titolo`
+  show the new title without a reload, and no other line changed
+
+#### Scenario: Status only
+
+- **WHEN** Claude calls `update_project` with only the status in progress
+- **THEN** the status changes and no snapshot is stored
+
+#### Scenario: Unknown key
+
+- **WHEN** Claude sends the front matter key `colore`, which the template
+  does not have
+- **THEN** the call fails with `unknown_key`, lists the valid keys, and
+  nothing changes
+
+### Requirement: Editing one passage through the connector
+
+`edit_section` SHALL replace one passage of a target with a new text when the
+old text occurs exactly once in the target's current text, and SHALL
+otherwise refuse with `text_not_found` or `text_not_unique`. The rules of
+`replace_section` on headings, reported problems, snapshots and undo SHALL
+apply.
+
+#### Scenario: One line changed
+
+- **WHEN** Claude sends a line of S3 and its new wording
+- **THEN** only that line changes, and Undo puts it back
+
+#### Scenario: Passage found twice
+
+- **WHEN** the old text occurs twice in S3
+- **THEN** the call fails with `text_not_unique` and the count, and nothing
+  changes
+
+### Requirement: Replacing several sections through the connector
+
+`replace_sections` SHALL replace 1 to 20 targets in one transaction, each
+with the hash of the text Claude read, and SHALL write none of them when any
+is refused. Targets that overlap SHALL be refused with
+`overlapping_targets`. One snapshot SHALL be stored for the whole call.
+
+#### Scenario: One stale hash
+
+- **WHEN** Claude sends S1, S2 and S3, and the user typed in S3 since it was
+  read
+- **THEN** the call fails with `changed_since_read`, names S3, and S1 and S2
+  are unchanged
+
+### Requirement: Moving a section through the connector
+
+`move_section` SHALL move a section before or after another one, or in a
+campaign a heading before or after one of the same level, with its text
+unchanged. Scenes, sheets and characters SHALL be refused with
+`not_movable`. The template's order SHALL stay the one the checks expect: a
+section out of order SHALL be written and reported.
+
+#### Scenario: Section out of the template's order
+
+- **WHEN** Claude moves «Indizi» before «Scene»
+- **THEN** the section moves, and the result lists the `section.order` error
+
+### Requirement: Snapshots through the connector
+
+`list_snapshots` SHALL list a project's snapshots, newest first, without
+their texts, optionally of one kind. `restore_snapshot` SHALL put a
+snapshot's text back as the whole document, after storing a snapshot of the
+text it replaces, and SHALL answer that snapshot's id. Open editors SHALL
+show the restored text without a reload.
+
+#### Scenario: Restore taken back
+
+- **WHEN** Claude restores a snapshot, then restores the one whose id the
+  first call answered
+- **THEN** the document reads as it did before the first call
+
+#### Scenario: Snapshot of another project
+
+- **WHEN** Claude sends the id of a snapshot of another project
+- **THEN** the call fails with `not_found` and nothing changes
+
+### Requirement: Correcting a brainstorm entry through the connector
+
+`update_brainstorm_entry` SHALL change the fields sent of an entry Claude
+wrote, its date included, and SHALL refuse an entry the user wrote with
+`not_claudes_entry`. `add_brainstorm_entry` SHALL accept an optional date. A
+date in the future SHALL be refused. The log SHALL stay ordered by date.
+
+#### Scenario: Older note copied
+
+- **WHEN** Claude adds an entry with the date 2026-10-04 to a log whose
+  latest entry is of 2026-12-01
+- **THEN** the entry stands below the newer ones, in the app too
+
+#### Scenario: Entry by the user
+
+- **WHEN** Claude calls `update_brainstorm_entry` on an entry written in the
+  app
+- **THEN** the call fails with `not_claudes_entry` and the entry is unchanged
+
+### Requirement: Moving a project to the bin through the connector
+
+`trash_project` SHALL move a project to the bin as the app does, and SHALL be
+annotated as destructive. Its description SHALL say to use it only when the
+user asks. No tool SHALL restore a project from the bin or empty it.
+
+#### Scenario: Superseded project
+
+- **WHEN** Claude calls `trash_project` on a project
+- **THEN** the project leaves the list, the app's bin shows it, and the user
+  can restore it there

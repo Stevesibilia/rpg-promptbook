@@ -354,7 +354,9 @@ README says how to connect it.
   board's prompts, and the board's images (`generate_image`,
   `attach_atelier_image`, #61). Claude can add and edit; it never ticks a to-do item and
   never rewrites the seed, and the only thing it deletes is an image prompt
-  (`remove_image_prompt`, #36), whose images go to the Unmatched tray. The
+  (`remove_image_prompt`, #36), whose images go to the Unmatched tray. It
+  moves a project to the bin with `trash_project` (#73); only the user
+  restores it or empties the bin. The
   board tools work on every project, campaigns included (#68); on a
   campaign `set_scene_prompts` and `add_image_prompt` with the category
   `scene` answer `not_an_adventure`, as `add_scene` does.
@@ -375,6 +377,13 @@ README says how to connect it.
   and the problems in the edited text, as information. Problems the user
   hid are left out of the counts and listed marked `hidden` (dismissed, or
   snoozed with its `until`) (#31).
+- **Finer edits (#72, `claude-document-edits`):** `edit_section` replaces one
+  passage that is in the target exactly once, with no hash;
+  `replace_sections` writes several targets or none, with one snapshot;
+  `move_section` moves a section, and an order that is not the template's is
+  reported, not refused. `update_project` changes the title, the status and
+  the front matter, whose other lines keep their bytes; the title and the
+  system are written both there and in the project's metadata.
 
 ### Brainstorm memory
 
@@ -384,7 +393,8 @@ Claude.ai has no API to read conversations, so the app cannot pull them.
    During or after a chat, Claude writes a dated entry: ideas, decisions,
    rejected ideas and why, open questions. A new chat reads the log first,
    like gdrarchive's campaign brief. The Brainstorm log view shows the
-   entries, edits them, and turns open questions into to-do items.
+   entries, edits them, and turns open questions into to-do items. Claude can
+   date an entry and correct the entries it wrote, not the user's (#73).
 2. **Full transcripts, optional, later.** Import the claude.ai data export
    (Settings → Privacy → Export data, a zip by email), pick conversations,
    attach them to a project, search them.
@@ -402,7 +412,8 @@ Postgres, outside the Yjs document:
 History compares any snapshot with the current text as a unified diff and
 restores it. After a Claude edit the Document view shows a banner with
 Compare and Undo. Undo puts back only the part Claude replaced, while that
-part is unchanged; otherwise History restores the whole document.
+part is unchanged; otherwise History restores the whole document. Claude
+lists and restores snapshots through the connector (#73).
 
 The desktop app also takes local snapshots (Desktop app, below).
 

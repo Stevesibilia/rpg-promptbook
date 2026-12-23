@@ -36,8 +36,10 @@ import { textHash } from '../snapshots.js';
 import { accountTemplates, latestTemplate, TEMPLATE_ID, templateOfDoc } from '../templates.js';
 import { INSUFFICIENT_SCOPE, RateLimited, toToolError } from './errors.js';
 import { registerBoardTools } from './board.js';
+import { entryDate, logDate, registerHistoryTools } from './history.js';
+import { registerProjectTools } from './project.js';
 import { refOf, registerTemplateTools } from './templates.js';
-import { addScene, check, locate, MARKDOWN_MAX, replaceSection } from './edits.js';
+import { addScene, check, locate, MARKDOWN_MAX, registerEditTools, replaceSection } from './edits.js';
 import type { Db } from '../db.js';
 import type { ImageStarter } from '../images/start.js';
 import type { Sync } from '../sync.js';
@@ -47,15 +49,18 @@ import type { McpCaller, McpDeps } from './server.js';
 // acts as the grant's user, on that user's projects only and never on one in
 // the bin. Write tools need read_write. No tool writes the seed, ticks or
 // removes a to-do item, or deletes anything: those are the user's, in the
-// app. The exceptions are remove_image_prompt (image-categories design
-// decision 5), which removes an image prompt and never a file, and
-// delete_template (template-connector design decision 1), which deletes a
-// document template no project uses.
+// app. trash_project (claude-history-tools design decision 6) only moves a
+// project to the bin, which the user restores it from. The exceptions to
+// deleting nothing are remove_image_prompt (image-categories design decision
+// 5), which removes an image prompt and never a file, and delete_template
+// (template-connector design decision 1), which deletes a document template no
+// project uses.
 
 export const TOOL_NAMES = [
   'list_projects',
   'get_project',
   'create_project',
+  'update_project',
   'list_templates',
   'get_template',
   'duplicate_template',
@@ -66,6 +71,9 @@ export const TOOL_NAMES = [
   'get_outline',
   'read_document',
   'replace_section',
+  'edit_section',
+  'replace_sections',
+  'move_section',
   'add_scene',
   'list_todo',
   'add_todo',
@@ -77,6 +85,10 @@ export const TOOL_NAMES = [
   'add_research_topic',
   'get_brainstorm_log',
   'add_brainstorm_entry',
+  'update_brainstorm_entry',
+  'list_snapshots',
+  'restore_snapshot',
+  'trash_project',
   'get_board',
   'set_scene_prompts',
   'add_image_prompt',
@@ -94,7 +106,7 @@ const READ_LOG_FIRST = 'At the start of a new chat about a project, read its bra
 export const INSTRUCTIONS = [
   'Promptbook holds the prep of tabletop role-playing games: campaigns, adventures and one-shots.',
   `${READ_LOG_FIRST} At the end of a brainstorm, write one entry with add_brainstorm_entry: the ideas, the decisions, the rejected ideas with why, and the open questions.`,
-  'To edit the prep document, read the section first with read_document, then send replace_section the hash you read, keeping the heading and its column mark ({principale} or {laterale}) when it has one. The template’s field names (Luogo e momento, [!leggi]…) stay in Italian.',
+  'To edit the prep document, read the section first with read_document, then send replace_section the hash you read, keeping the heading and its column mark ({principale} or {laterale}) when it has one. For a small change send edit_section only the passage and its new wording; for several sections send them together with replace_sections. The template’s field names (Luogo e momento, [!leggi]…) stay in Italian.',
   'Document templates set a project’s sections, scene fields and boxes. To change one, read it with get_template, then send patch_template the entries to change with the version you read, or save_template_version the whole template for a large rewrite; built-ins are read-only, so duplicate_template first. Projects keep their version until update_project_template moves them.',
   'For a board’s prompts, read get_board first. Image prompts come in five categories: Scenes (any number per scene), General, PCs, NPCs and Handouts (a name and a prompt each); add them with add_image_prompt, change them with update_image_prompt. Write them with the rules get_board gives in imageRules: for GPT Image and Nano Banana when the account generates on the board, for Midjourney otherwise. A campaign’s board has no scenes: General, PCs, NPCs and Handouts, and General music for the whole campaign. Music is one Suno prompt per scene, written with set_scene_prompts, plus any number of General music prompts for the whole adventure or campaign (a main theme, combat, ambience), written with add_music_prompt and update_music_prompt. generate_image makes images on a prompt and spends the user’s money; attach_atelier_image puts an image already in Atelier on a prompt.',
 ].join('\n');
@@ -132,7 +144,8 @@ const webUrl = z
   .string()
   .max(LIMITS.url)
   .refine(isWebUrl, 'must be an http or https address');
-const HASH = /^[0-9a-f]{64}$/i;
+const rejected = z.array(z.strictObject({ idea: requiredText(LIMITS.text), why: text(LIMITS.text) })).max(LIMITS.list);
+const hash = z.string().regex(/^[0-9a-f]{64}$/i, 'must be the 64-character hash read_document answered');
 
 interface Hints {
   title: string;
@@ -168,7 +181,15 @@ export interface ToolKit {
   // The generation start shared with the board's Generate; also the config,
   // the file store and the running jobs the image tools need.
   starter: ImageStarter;
-  schemas: { id: typeof id; projectId: typeof projectId; requiredText: typeof requiredText; text: typeof text };
+  schemas: {
+    id: typeof id;
+    projectId: typeof projectId;
+    requiredText: typeof requiredText;
+    text: typeof text;
+    list: typeof list;
+    rejected: typeof rejected;
+    hash: typeof hash;
+  };
 }
 
 export function registerTools(server: McpServer, caller: McpCaller, { db, sync, log, quota, starter }: McpDeps): void {
@@ -395,7 +416,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'read_document',
-    'Read a project’s prep document in Markdown: the whole of it, or one target from get_outline (a section’s name, a scene id such as S3, a sheet’s name, the pregenerated characters block’s name (Pregenerati) or a pregenerated character’s name; for a campaign a heading’s text). Answers the text and its hash, which replace_section needs.',
+    'Read a project’s prep document in Markdown: the whole of it, or one target from get_outline (a section’s name, a scene id such as S3, a sheet’s name, the pregenerated characters block’s name (Pregenerati) or a pregenerated character’s name; for a campaign a heading’s text). Answers the text and its hash, which replace_section and replace_sections need.',
     { title: 'Read the document', readOnly: true, idempotent: true },
     {
       projectId,
@@ -420,11 +441,11 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
       projectId,
       target: requiredText(LIMITS.name).describe('The target as read_document named it.'),
       markdown: z.string().min(1, 'is required').max(MARKDOWN_MAX).describe('The new text, heading included.'),
-      hash: z.string().regex(HASH, 'must be the 64-character hash read_document answered'),
+      hash,
     },
     async (args) => {
       const project = await projectOf(args.projectId);
-      return replaceSection(db, sync, project, caller.userId, caller.grantId, args);
+      return replaceSection(kit, project, args);
     },
   );
 
@@ -446,7 +467,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     },
     async (args) => {
       const project = await projectOf(args.projectId);
-      return addScene(db, sync, project, caller.userId, caller.grantId, args);
+      return addScene(kit, project, args);
     },
   );
 
@@ -620,18 +641,20 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'add_brainstorm_entry',
-    'Write one entry at the end of a brainstorm about a project: a title, the ideas, the decisions, the rejected ideas each with why, and the open questions. It is dated now, and the next chat reads it first.',
+    'Write one entry at the end of a brainstorm about a project: a title, the ideas, the decisions, the rejected ideas each with why, and the open questions. It is dated now, and the next chat reads it first. Send date only when the entry is from another day, such as when copying an older note into the log.',
     { title: 'Add a brainstorm entry', readOnly: false, idempotent: false },
     {
       projectId,
       title: requiredText(LIMITS.name),
       ideas: list,
       decisions: list,
-      rejected: z.array(z.strictObject({ idea: requiredText(LIMITS.text), why: text(LIMITS.text) })).max(LIMITS.list),
+      rejected,
       questions: list,
+      date: logDate.optional(),
     },
     async (args) => {
       const project = await projectOf(args.projectId);
+      const at = args.date === undefined ? undefined : entryDate(args.date);
       const entry = await write(project, (doc) =>
         addLogEntry(doc, {
           title: args.title,
@@ -640,6 +663,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
           rejected: args.rejected,
           questions: args.questions,
           by: 'claude',
+          ...(at !== undefined && { at }),
         }),
       );
       return { entry };
@@ -657,8 +681,11 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     sync,
     caller,
     starter,
-    schemas: { id, projectId, requiredText, text },
+    schemas: { id, projectId, requiredText, text, list, rejected, hash },
   };
+  registerProjectTools(kit);
+  registerEditTools(kit);
   registerBoardTools(kit);
   registerTemplateTools(kit);
+  registerHistoryTools(kit);
 }
