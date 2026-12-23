@@ -55,6 +55,17 @@ branches merge cleanly.
 idempotent. `save_template_version`, `get_template` and `INSTRUCTIONS` name
 `patch_template` first for small changes.
 
+**D10. Accepted while building.**
+
+- A row replaced by `set` keeps its uid when the value has none, so that a
+  rename does not read as removed and added.
+- What the schema would drop is looked for on the whole result, so that
+  refusal names the key's path and not the change's position.
+- `invalid_change` is a third refusal: a protected key, a missing value,
+  `before` and `after` both or neither, a row moved beside itself.
+- `set` adds only the last key of a path; an absent object is set whole.
+- A box with a `meta` is named `type|meta` only.
+
 ## Rejected
 
 - JSON Patch with pointers: rows by index are fragile, and names hold `/`.
