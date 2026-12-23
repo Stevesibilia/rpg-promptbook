@@ -15,7 +15,7 @@ import { changeText } from '../src/templates/changes.js';
 import { draftReducer, pdfAction, type DraftAction } from '../src/templates/draft.js';
 import { previewMarks, rowMarks } from '../src/templates/marks.js';
 import { nightSketch, sceneSketch } from '../src/templates/PageSketch.js';
-import { FieldsTab, SectionsTab } from '../src/templates/TemplateRows.js';
+import { FieldsTab, LimitsTab, SectionsTab } from '../src/templates/TemplateRows.js';
 
 // The column switches, the revelations' row and the page sketches of the
 // template editor (template-placement design decision A9).
@@ -289,5 +289,17 @@ describe('the change list', () => {
       "Scene field «Chi c'è» prints in the main column",
       'Box «Riquadro» now in the side column',
     ]);
+  });
+});
+
+describe('the Limits tab', () => {
+  it('takes 0 clues and scenes per revelation, which turns the check off', () => {
+    const draft = { ...templates.avventura, limits: { ...templates.avventura.limits, revelationClues: 0 } };
+    const markup = renderToStaticMarkup(createElement(LimitsTab, { draft, saved: draft, dispatch: () => {}, readOnly: false, newUid: () => 'x' }));
+    const input = (label: string) => markup.match(new RegExp(`<input[^>]*aria-label="${label}"[^>]*>`))![0];
+    expect(input('Clues per revelation')).toContain('min="0"');
+    expect(input('Clues per revelation')).toContain('value="0"');
+    expect(input('Scenes per revelation')).toContain('min="0"');
+    expect(input('Reminders')).toContain('min="1"');
   });
 });
