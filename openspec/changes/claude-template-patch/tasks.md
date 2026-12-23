@@ -21,5 +21,5 @@
 
 - [x] 3.1 The two inputs (D7), with a unit test if the file has one.
 - [x] 3.2 `README.md` and `docs/design.md`, a few sentences.
-- [ ] 3.3 Typecheck, server build, all package tests with
+- [x] 3.3 Typecheck, server build, all package tests with
       `TEST_DATABASE_URL`, Prettier on the Markdown touched, in containers.
