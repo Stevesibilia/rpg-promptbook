@@ -193,7 +193,11 @@ function headingTargets(text: string): Target[] {
 // insensitive; any other name matches as sameName compares. No match answers
 // every target; two answer both.
 export function findTarget(text: string, template: Template, name: string): FoundTarget {
-  const targets = targetsOf(text, template);
+  return pickTarget(targetsOf(text, template), template, name);
+}
+
+// findTarget among targets already read, for a caller with several names.
+export function pickTarget(targets: Target[], template: Template, name: string): FoundTarget {
   const sceneId = template.kind === 'adventure' ? new RegExp(`^${escape(template.ids.scene)}\\d+$`) : null;
   const wanted = name.trim();
   const matches = targets.filter((t) =>

@@ -125,6 +125,7 @@ export {
   setCampaign,
   setGdrarchive,
   setStatus,
+  setSystem,
   setTemplate,
   setTitle,
   setTopicState,
@@ -139,6 +140,7 @@ export {
   type ProjectInput,
   type TodoPatch,
 } from './doc.js';
+export { FrontMatterError, frontMatterEdits, type FrontMatterValue } from './front-matter.js';
 export {
   GDRARCHIVE_ORIGIN,
   gdrarchiveOf,
@@ -224,6 +226,6 @@ export { defaultSettings, imageProviderOf, type Settings } from './settings.js';
 export { formatOf, REACTIONS_THEN, skeletonDocument, type SkeletonInput } from './skeleton.js';
 export { FILE_LIMITS, MAX_FILE_BYTES, sniff, SNIFF_BYTES, type Sniffed } from './sniff.js';
 export { countWords, summarize, type SummarizeOptions, type Summary } from './summary.js';
-export { findTarget, targetsOf, type FoundTarget, type Target } from './targets.js';
+export { findTarget, pickTarget, targetsOf, type FoundTarget, type Target } from './targets.js';
 export { columnMarkEdits, updateEdits, type UpdateOptions } from './update.js';
 export { adventureTemplateOf, readTemplateRef, templateKindOf, templateOf } from './template.js';

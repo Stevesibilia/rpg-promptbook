@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { parseAdventure, type Template } from 'promptbook-format';
+import { parseAdventure, type Template, type TextEdit } from 'promptbook-format';
 import { countWords, findTarget, readDocument } from 'promptbook-project';
 import type * as Y from 'yjs';
 import type { Db, Queryable } from './db.js';
 import { AppError } from './errors.js';
-import { broadcastToProject, openLiveDocument, setDocumentText, snapshotMessage, type LiveDocument } from './live.js';
+import { broadcastToProject, editDocumentText, openLiveDocument, setDocumentText, snapshotMessage, type LiveDocument } from './live.js';
 import { isUuid, loadProjectDoc, SNAPSHOT_DAYS, type ProjectRow } from './projects.js';
 import type { Sync } from './sync.js';
 import { templateOfDoc } from './templates.js';
@@ -205,7 +205,8 @@ const strip = ({ text: _text, ...row }: Snapshot): SnapshotRow => row;
 // text is still the one snapshotted, and when it is not, deletes that
 // snapshot and starts again from the new text. So the snapshot always holds
 // exactly the text the write replaced, and no keystroke is lost. `next`
-// answers the text to write, or throws to refuse before anything is stored;
+// answers the text to write, or its edits in text order when it changes
+// distant parts, or throws to refuse before anything is stored;
 // `moved` is the refusal once every attempt found the text moved. `still`
 // says, inside the write, whether what else `next` read is unchanged (the
 // project's template, say); when it is not, the attempt counts as moved.
@@ -224,7 +225,7 @@ export async function snapshotThenWrite(
       new AppError(409, 'document_busy', 'The document kept changing while it was being replaced; try again.'),
   }: {
     snapshot: (text: string) => Promise<Snapshot>;
-    next: (text: string) => string;
+    next: (text: string) => string | readonly TextEdit[];
     still?: (doc: Y.Doc) => boolean;
     also?: (doc: Y.Doc) => void;
     attempts?: number;
@@ -242,7 +243,8 @@ export async function snapshotThenWrite(
     try {
       written = await live.transact((doc) => {
         if (readDocument(doc) !== text || (still && !still(doc))) return false;
-        setDocumentText(doc, replacement);
+        if (typeof replacement === 'string') setDocumentText(doc, replacement);
+        else editDocumentText(doc, replacement);
         also?.(doc);
         return true;
       });

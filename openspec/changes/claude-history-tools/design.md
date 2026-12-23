@@ -47,6 +47,12 @@ restores or empties the bin. A project in the bin is already `not_found`.
 the comparison with `TOOL_NAMES` stays. #72 and #74 do the same, so the
 branches merge cleanly.
 
+**D8. Accepted while building.** `update_brainstorm_entry` checks the entry
+before it opens the live document, and again inside the write: a refused call
+that opened it moved the project's edit time. `trash_project` repeats the
+route's two calls instead of sharing a function. `mcp-board.test.ts` had a
+second count of the tools, removed too.
+
 ## Not touched
 
 `packages/web`, `packages/desktop`, `packages/format`, `mcp/edits.ts`,
