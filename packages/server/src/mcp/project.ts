@@ -76,13 +76,6 @@ function changesOf(details: Details, template: Template): Changes {
   return { keys, system };
 }
 
-function applyEdits(text: string, edits: readonly TextEdit[]): string {
-  let out = text;
-  // From the end, so each edit's positions still hold.
-  for (const edit of [...edits].reverse()) out = out.slice(0, edit.from) + edit.insert + out.slice(edit.to);
-  return out;
-}
-
 const sameRef = (a: TemplateRef, b: TemplateRef) => a.id === b.id && a.version === b.version;
 
 async function updateProject({ db, sync, caller }: ToolKit, project: ProjectRow, details: Details) {
@@ -92,15 +85,14 @@ async function updateProject({ db, sync, caller }: ToolKit, project: ProjectRow,
     const meta = readMeta(doc);
     const template = templateOf(meta, extra);
     const { keys, system } = changesOf(details, template);
-    const text = readDocument(doc);
     let edits: TextEdit[];
     try {
-      edits = keys.size > 0 ? frontMatterEdits(text, keys, template.meta.map((k) => k.key)) : [];
+      edits = keys.size > 0 ? frontMatterEdits(readDocument(doc), keys, template.meta.map((k) => k.key)) : [];
     } catch (error) {
       if (!(error instanceof FrontMatterError)) throw error;
       throw new ToolRefusal(409, 'invalid_front_matter', `${error.message} Nothing changed.`);
     }
-    return { ref: meta.template, template, system, previousTitle: meta.title, text, edits };
+    return { ref: meta.template, template, system, previousTitle: meta.title, edits };
   };
   const writeMeta = (doc: Y.Doc, system: string | undefined) => {
     if (details.title !== undefined) setTitle(doc, details.title);
@@ -123,7 +115,7 @@ async function updateProject({ db, sync, caller }: ToolKit, project: ProjectRow,
       const stored = await snapshotThenWrite(db, live, {
         next: () => {
           planned = plan(live.doc);
-          return applyEdits(planned.text, planned.edits);
+          return planned.edits;
         },
         still: (doc) => sameRef(readMeta(doc).template, planned.ref),
         also: (doc) => {

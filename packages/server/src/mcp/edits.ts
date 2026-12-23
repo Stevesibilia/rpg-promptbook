@@ -1,4 +1,4 @@
-import { parseAdventure, type Problem, type Template, type TemplateRef } from 'promptbook-format';
+import { parseAdventure, type Problem, type Template, type TemplateRef, type TextEdit } from 'promptbook-format';
 import {
   findTarget,
   LIMITS,
@@ -15,7 +15,7 @@ import {
 import { z } from 'zod';
 import type { Db } from '../db.js';
 import { AppError } from '../errors.js';
-import { openLiveDocument } from '../live.js';
+import { editedText, openLiveDocument } from '../live.js';
 import type { ProjectRow } from '../projects.js';
 import { insertSnapshot, pruneClaudeSnapshots, snapshotThenWrite, textHash } from '../snapshots.js';
 import type { Sync } from '../sync.js';
@@ -236,7 +236,8 @@ interface PlanContext {
 }
 
 interface Planned<Result> {
-  text: string;
+  // The text to write, or its edits when they change distant parts (D11).
+  write: string | TextEdit[];
   label: string;
   // The one target edited, which the user can undo; absent when the edit has
   // no single one.
@@ -278,7 +279,7 @@ async function apply<Result>(
         ref = meta.template;
         template = templateOf(meta, extra);
         planned = plan(text, { template, hidden: readHidden(live.doc), now: new Date() });
-        return planned.text;
+        return planned.write;
       },
       still: (doc) => sameRef(readMeta(doc).template, ref),
       snapshot: (text) =>
@@ -317,7 +318,7 @@ function planReplace(
   const after = spanAfter(findTarget(next, context.template, target.target), target.from, end, field);
   const afterHash = textHash(markdown);
   return {
-    text: next,
+    write: next,
     label: labelOf(target.target, after.title),
     undo: { target: target.target, beforeSection: text.slice(target.from, target.to), afterHash },
     result: { target: target.target, title: after.title, hash: afterHash, ...report(text, next, target.from, end, context) },
@@ -466,15 +467,13 @@ export function replaceSections(
 
       // Where each new text starts: the earlier ones moved it.
       const starts = new Map<number, number>();
-      let next = text;
       let moved = 0;
       for (const { target, markdown, index } of inOrder) {
         starts.set(index, target.from + moved);
         moved += markdown.length - (target.to - target.from);
       }
-      for (const { target, markdown } of [...inOrder].reverse()) {
-        next = next.slice(0, target.from) + markdown + next.slice(target.to);
-      }
+      const write = inOrder.map(({ target, markdown }) => ({ from: target.from, to: target.to, insert: markdown }));
+      const next = editedText(text, write);
       const after = targetsOf(next, template);
       const { counts, problems } = compare(text, next, context);
       const sections = edits.map(({ target, markdown, index }) => {
@@ -485,7 +484,7 @@ export function replaceSections(
       });
       const names = inOrder.map(({ target }) => target.target).join(', ');
       return {
-        text: next,
+        write,
         label: `${edits.length} ${edits.length === 1 ? 'section' : 'sections'}: ${names}`,
         result: { ...counts, sections },
       };
@@ -532,7 +531,7 @@ export function addScene(
     const reported = report(text, next, from, end, context);
     const afterHash = textHash(scene);
     return {
-      text: next,
+      write: next,
       label: labelOf(id, after.title),
       undo: { target: id, beforeSection: '', afterHash },
       result: {
@@ -557,13 +556,30 @@ function withoutTrailingBlankLines(text: string): string {
   return withoutTrailingBlanks(text.slice(0, end)) === '' ? '' : text.slice(0, end);
 }
 
-// The blocks with one blank line between each two, ending as `text` ends.
-function joined(blocks: string[], text: string): string {
+// The edits that put a block where it goes: one insertion and one removal,
+// each with the blank lines around it made one, and the text between the two
+// places left alone. `at` is outside the block, and not only blanks are
+// between them. The document ends as it did.
+function moveEdits(text: string, block: { from: number; to: number }, at: number): TextEdit[] {
   const eol = /\r?\n/.exec(text)?.[0] ?? '\n';
-  const kept = blocks
-    .map((block, i) => withoutTrailingBlankLines(i === 0 ? block : withoutLeadingBlankLines(block)))
-    .filter((block) => block !== '');
-  return kept.join(eol + eol) + text.slice(withoutTrailingBlankLines(text).length);
+  const sep = eol + eol;
+  const up = at <= block.from;
+  const moved = text.slice(block.from, block.to);
+  // What stays, without the blank lines around it: before both places,
+  // between them, and after both.
+  const [low, high] = up ? [at, block.from] : [block.from, at];
+  const before = withoutTrailingBlankLines(text.slice(0, low));
+  const between = text.slice(up ? low : block.to, high);
+  const betweenFrom = high - withoutLeadingBlankLines(between).length;
+  const betweenTo = high - between.length + withoutTrailingBlankLines(between).length;
+  const rest = withoutLeadingBlankLines(text.slice(up ? block.to : high));
+  const last = withoutTrailingBlanks(rest) === '';
+  const lead = before ? sep : '';
+  const trail = last ? text.slice(withoutTrailingBlankLines(text).length) : sep;
+  return [
+    { from: before.length, to: betweenFrom, insert: up ? lead + moved + sep : lead },
+    { from: betweenTo, to: last ? text.length : text.length - rest.length, insert: up ? trail : sep + moved + trail },
+  ];
 }
 
 const overlaps = (a: Target, b: Target) => a.from < b.to && b.from < a.to;
@@ -624,12 +640,8 @@ export function moveSection(
       if (overlaps(moved, anchor) || withoutTrailingBlanks(gap) === '') {
         throw NO_CHANGES(`«${moved.target}» is already there.`);
       }
-      const next = joined(
-        at <= moved.from
-          ? [text.slice(0, at), block, gap, text.slice(moved.to)]
-          : [text.slice(0, moved.from), gap, block, text.slice(at)],
-        text,
-      );
+      const write = moveEdits(text, moved, at);
+      const next = editedText(text, write);
       const targetsAfter = targetsOf(next, template);
       const old = contents(text, targets, moved.level);
       const now = contents(next, targetsAfter, moved.level);
@@ -644,7 +656,7 @@ export function moveSection(
       const { counts, problems } = compare(text, next, context);
       const inMoved = inSpan(from, to);
       return {
-        text: next,
+        write,
         label: `Moved ${moved.title}`,
         result: {
           target: moved.target,

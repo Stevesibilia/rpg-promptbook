@@ -85,6 +85,13 @@ write, not destructive. `replace_sections`: destructive, as
 the comparison with `TOOL_NAMES` stays. #73 and #74 do the same, so the
 branches merge cleanly.
 
+**D11. One Yjs edit per changed span.** A write that changes distant parts
+leaves the text between them alone, so that cursors there stay and text typed
+offline there merges in its place. Text typed offline inside a part that was
+moved or replaced is kept but not carried along: it lands where the old text
+was, at the old place of a moved section or beside the new text of a replaced
+one.
+
 ## Rejected
 
 - A separate `rename_project`: `update_project` covers it.

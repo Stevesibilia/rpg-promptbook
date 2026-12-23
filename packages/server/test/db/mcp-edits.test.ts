@@ -293,6 +293,60 @@ describe('text typed between the checks and the write', () => {
   });
 });
 
+// The desktop app edits offline (D11): what it typed merges on reconnect.
+describe('text typed offline', () => {
+  async function offline(typeIn: (text: Y.Text) => void, name: string, args: (s: Awaited<ReturnType<typeof setup>>) => Promise<Record<string, unknown>>) {
+    const s = await setup();
+    const url = await listen(s.app);
+    const client = connect(url, s.id, { token: s.session });
+    await synced(client);
+    client.destroy();
+    client.doc.transact(() => typeIn(client.doc.getText('document')));
+    await s.value(name, await args(s));
+    const written = await s.text();
+    const back = connect(url, s.id, { token: s.session, doc: client.doc });
+    await synced(back);
+    const server = () => readDocument(s.app.sync.liveDocument(s.id)!);
+    await waitFor(() => server() === readDocument(client.doc) && server() !== written, 'the merge');
+    return { written, merged: server() };
+  }
+  const after = (passage: string, typed: string) => (text: Y.Text) => {
+    const at = text.toString().indexOf(passage);
+    expect(at).toBeGreaterThan(-1);
+    text.insert(at + passage.length, typed);
+  };
+
+  it.each([
+    [
+      'replace_sections',
+      'Il mare è nero.',
+      async (s: Awaited<ReturnType<typeof setup>>) => ({
+        sections: [await s.section('S3', scene('S3', 'Cripta', 'Chiusa.')), await s.section('Orologio', '## Orologio\n\nAlba.')],
+      }),
+    ],
+    ['move_section', 'Il mare è nero.', async () => ({ target: 'Orologio', after: 'Indizi' })],
+    ['move_section', 'Il mare è nero.', async () => ({ target: 'Indizi', before: 'Orologio' })],
+    ['update_project', 'Prima scossa a mezzanotte.', async () => ({ title: 'Nuovo', frontMatter: { licenza: 'CC0-1.0', autore: null } })],
+  ])('stays where it was typed, outside what %s writes', async (name, passage, args) => {
+    const { written, merged } = await offline(after(passage, ' Scritto offline.'), name, args);
+    expect(written.split(passage)).toHaveLength(2);
+    expect(merged).toBe(written.replace(passage, `${passage} Scritto offline.`));
+  });
+
+  it.each([
+    ['move_section', async () => ({ target: 'Orologio', after: 'Indizi' })],
+    [
+      'replace_sections',
+      async (s: Awaited<ReturnType<typeof setup>>) => ({
+        sections: [await s.section('S1', scene('S1', 'A', 'a')), await s.section('Orologio', '## Orologio\n\nAlba.')],
+      }),
+    ],
+  ])('is kept when it was typed inside what %s changes', async (name, args) => {
+    const { merged } = await offline(after('Prima scossa', ' OFFLINE'), name, args);
+    expect(merged).toContain('OFFLINE');
+  });
+});
+
 describe('occurrences', () => {
   const naive = (text: string, part: string) => {
     const at = [...text].flatMap((_, i) => (text.startsWith(part, i) ? [i] : []));
