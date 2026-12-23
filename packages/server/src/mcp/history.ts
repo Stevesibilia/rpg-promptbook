@@ -1,4 +1,5 @@
 import { LIMITS, readHidden, readLog, updateLogEntry, type LogEntry, type LogEntryPatch } from 'promptbook-project';
+import type * as Y from 'yjs';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { BIN_DAYS, binProject } from '../projects.js';
@@ -8,8 +9,8 @@ import { check } from './edits.js';
 import type { ToolKit } from './tools.js';
 
 // A project's history and its end as tools (claude-history-tools design):
-// Claude lists and restores snapshots as History does in the app, and
-// corrects the brainstorm entries it wrote, and moves a project to the bin.
+// Claude lists and restores snapshots as History does in the app, corrects
+// the brainstorm entries it wrote, and moves a project to the bin.
 
 const SNAPSHOTS_LIMIT = 20;
 const DAY_MS = 86_400_000;
@@ -30,6 +31,15 @@ export function entryDate(value: string): string {
   const at = new Date(day ? `${value}T12:00:00.000Z` : value);
   if (at.getTime() > Date.now() + DAY_MS) throw new AppError(400, 'invalid_input', 'date: is in the future.');
   return at.toISOString();
+}
+
+// Refuses unless the entry is there and Claude wrote it.
+function claudesEntry(doc: Y.Doc, entryId: string): void {
+  const found = readLog(doc).find((e) => e.id === entryId);
+  if (!found) throw new AppError(404, 'not_found', 'No brainstorm entry with that id. get_brainstorm_log shows them.');
+  if (found.by !== 'claude') {
+    throw new AppError(409, 'not_claudes_entry', 'The user wrote that entry: it cannot be changed from here.');
+  }
 }
 
 export function registerHistoryTools({ tool, projectOf, docOf, write, db, sync, caller, schemas }: ToolKit): void {
@@ -58,12 +68,12 @@ export function registerHistoryTools({ tool, projectOf, docOf, write, db, sync, 
       if (Object.keys(patch).length === 0) {
         throw new AppError(400, 'invalid_input', 'Send at least one of title, ideas, decisions, rejected, questions, date.');
       }
-      const entry = await write(await projectOf(project), (doc): LogEntry => {
-        const found = readLog(doc).find((e) => e.id === entryId);
-        if (!found) throw new AppError(404, 'not_found', 'No brainstorm entry with that id. get_brainstorm_log shows them.');
-        if (found.by !== 'claude') {
-          throw new AppError(409, 'not_claudes_entry', 'The user wrote that entry: it cannot be changed from here.');
-        }
+      const row = await projectOf(project);
+      // Checked before the live document is opened, since closing it stores it
+      // and moves the project's edit time, and again inside the write.
+      claudesEntry(await docOf(row), entryId);
+      const entry = await write(row, (doc): LogEntry => {
+        claudesEntry(doc, entryId);
         updateLogEntry(doc, entryId, patch);
         return readLog(doc).find((e) => e.id === entryId)!;
       });

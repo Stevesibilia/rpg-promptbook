@@ -185,11 +185,14 @@ describe('the brainstorm log', () => {
       addLogEntry(doc, { ...entry('Mia'), by: 'user' }),
     );
     const before = await log(s);
+    const editedAt = () => db.queryOne('select edited_at from projects where id = $1', [s.id]);
+    const edited = await editedAt();
     const theirs = await s.call('update_brainstorm_entry', { projectId: s.id, entryId: mine.id, title: 'Sua' });
     expect(theirs.error?.code).toBe('not_claudes_entry');
     const unknown = await s.call('update_brainstorm_entry', { projectId: s.id, entryId: 'gone', title: 'Sua' });
     expect(unknown.error?.code).toBe('not_found');
     expect(await log(s)).toEqual(before);
+    expect(await editedAt()).toEqual(edited);
   });
 
   it('refuses a bad date, a future one and no field, and changes nothing', async () => {

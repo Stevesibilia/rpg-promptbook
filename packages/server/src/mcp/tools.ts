@@ -49,10 +49,11 @@ import type { McpCaller, McpDeps } from './server.js';
 // the bin. Write tools need read_write. No tool writes the seed, ticks or
 // removes a to-do item, or deletes anything: those are the user's, in the
 // app. trash_project (claude-history-tools design decision 6) only moves a
-// project to the bin, which the user restores it from. The exceptions are remove_image_prompt (image-categories design
-// decision 5), which removes an image prompt and never a file, and
-// delete_template (template-connector design decision 1), which deletes a
-// document template no project uses.
+// project to the bin, which the user restores it from. The exceptions to
+// deleting nothing are remove_image_prompt (image-categories design decision
+// 5), which removes an image prompt and never a file, and delete_template
+// (template-connector design decision 1), which deletes a document template no
+// project uses.
 
 export const TOOL_NAMES = [
   'list_projects',
