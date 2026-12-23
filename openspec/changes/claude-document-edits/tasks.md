@@ -2,8 +2,8 @@
 
 ## 1. promptbook-project
 
-- [ ] 1.1 `frontMatterEdits` (D3) and `setSystem` (D2), exported.
-- [ ] 1.2 Tests: a value replaced with every other byte kept (comments,
+- [x] 1.1 `frontMatterEdits` (D3) and `setSystem` (D2), exported.
+- [x] 1.2 Tests: a value replaced with every other byte kept (comments,
       quotes, CRLF); a multi-line and a list value replaced; a key added in
       the template's order; a key removed; no front matter; invalid and
       unclosed front matter; values with `:`, `#`, quotes, accents, `yes`,

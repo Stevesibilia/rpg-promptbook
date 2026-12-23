@@ -125,6 +125,7 @@ export {
   setCampaign,
   setGdrarchive,
   setStatus,
+  setSystem,
   setTemplate,
   setTitle,
   setTopicState,
@@ -139,6 +140,7 @@ export {
   type ProjectInput,
   type TodoPatch,
 } from './doc.js';
+export { FrontMatterError, frontMatterEdits, type FrontMatterValue } from './front-matter.js';
 export {
   GDRARCHIVE_ORIGIN,
   gdrarchiveOf,
