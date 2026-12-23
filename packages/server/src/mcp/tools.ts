@@ -36,6 +36,7 @@ import { textHash } from '../snapshots.js';
 import { accountTemplates, latestTemplate, TEMPLATE_ID, templateOfDoc } from '../templates.js';
 import { INSUFFICIENT_SCOPE, RateLimited, toToolError } from './errors.js';
 import { registerBoardTools } from './board.js';
+import { registerProjectTools } from './project.js';
 import { refOf, registerTemplateTools } from './templates.js';
 import { addScene, check, locate, MARKDOWN_MAX, replaceSection } from './edits.js';
 import type { Db } from '../db.js';
@@ -56,6 +57,7 @@ export const TOOL_NAMES = [
   'list_projects',
   'get_project',
   'create_project',
+  'update_project',
   'list_templates',
   'get_template',
   'duplicate_template',
@@ -658,6 +660,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     starter,
     schemas: { id, projectId, requiredText, text },
   };
+  registerProjectTools(kit);
   registerBoardTools(kit);
   registerTemplateTools(kit);
 }

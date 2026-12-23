@@ -11,8 +11,8 @@
 
 ## 2. update_project
 
-- [ ] 2.1 The tool in `mcp/project.ts` (D1, D2, D4).
-- [ ] 2.2 Tests in a new `test/db/mcp-edits.test.ts`: title in the list, the
+- [x] 2.1 The tool in `mcp/project.ts` (D1, D2, D4).
+- [x] 2.2 Tests in a new `test/db/mcp-edits.test.ts`: title in the list, the
       document and an open client; status only, with no snapshot; system in
       both places; unknown key, title key, no field; one snapshot, restored.
 
