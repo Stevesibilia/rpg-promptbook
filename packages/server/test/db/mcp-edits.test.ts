@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { templates } from 'promptbook-format';
-import { readDocument, readMeta } from 'promptbook-project';
+import { readDocument, readMeta, targetsOf } from 'promptbook-project';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { setDocumentText, withLiveDocument } from '../../src/live.js';
@@ -233,6 +233,66 @@ describe('update_project', () => {
   });
 });
 
+// Runs `during` while a call waits to store its snapshot: after its checks,
+// before its write.
+async function whileStoring<T>(run: () => Promise<T>, during: () => Promise<void>): Promise<T> {
+  const lock = await db.pool.connect();
+  try {
+    await lock.query('begin');
+    await lock.query('lock table snapshots in share mode');
+    const outcome = run();
+    await waitFor(
+      async () => (await db.query("select 1 from pg_locks where relation = 'snapshots'::regclass and not granted")).length > 0,
+      'the call to reach its snapshot',
+    );
+    await during();
+    await lock.query('commit');
+    return await outcome;
+  } finally {
+    lock.release();
+  }
+}
+
+describe('text typed between the checks and the write', () => {
+  const typed = ADVENTURE.replace('Il quaderno di Neri.', 'Il quaderno di Neri, strappato.');
+
+  it.each([
+    ['update_project', { title: 'Nuovo', status: 'complete' }, () => typed.replace(/titolo: .*/, 'titolo: Nuovo')],
+    ['edit_section', { target: 'S1', oldText: 'La casa trema.', newText: 'Tutto trema.' }, () => typed.replace('La casa trema.', 'Tutto trema.')],
+    ['move_section', { target: 'Orologio', after: 'Scene' }, () => typed.replace('## Orologio\n\nPrima scossa a mezzanotte.\n\n', '').replace('## Indizi', '## Orologio\n\nPrima scossa a mezzanotte.\n\n## Indizi')],
+  ])('%s keeps it, with one snapshot of the text it replaced', async (name, args, expected) => {
+    const s = await setup();
+    const outcome = await whileStoring(() => s.call(name, args), () => s.type(typed));
+    expect(outcome.error).toBeUndefined();
+    expect(await s.text()).toBe(expected());
+    expect((await s.snapshots()).map((row) => [row.id, row.text])).toEqual([[outcome.value.snapshotId, typed]]);
+  });
+
+  it('refuses when it is in the text the call replaces, with no snapshot left', async () => {
+    const s = await setup();
+    const sections = [await s.section('S1', scene('S1', 'A', 'a')), await s.section('Indizi', '## Indizi\n\nNulla.')];
+    const many = await whileStoring(() => s.call('replace_sections', { sections }), () => s.type(typed));
+    expect(many.error).toMatchObject({ code: 'changed_since_read', field: 'sections[1]' });
+    expect(await s.text()).toBe(typed);
+    const one = await whileStoring(
+      () => s.call('edit_section', { target: 'Indizi', oldText: 'Neri, strappato', newText: 'x' }),
+      () => s.type(ADVENTURE),
+    );
+    expect(one.error?.code).toBe('text_not_found');
+    await s.untouched();
+  });
+
+  it('leaves the title and the status alone when the front matter breaks meanwhile', async () => {
+    const s = await setup();
+    const broken = ADVENTURE.replace("'Kulthos'", "'Kulthos");
+    const outcome = await whileStoring(() => s.call('update_project', { title: 'Nuovo', status: 'complete' }), () => s.type(broken));
+    expect(outcome.error?.code).toBe('invalid_front_matter');
+    expect(await s.text()).toBe(broken);
+    expect(await s.meta()).toMatchObject({ title: TITLE, status: 'draft' });
+    expect(await s.snapshots()).toEqual([]);
+  });
+});
+
 describe('occurrences', () => {
   const naive = (text: string, part: string) => {
     const at = [...text].flatMap((_, i) => (text.startsWith(part, i) ? [i] : []));
@@ -416,5 +476,130 @@ describe('replace_sections', () => {
     const { label } = (await s.snapshots())[0]!;
     expect(label).toHaveLength(LABEL_MAX);
     expect(label.startsWith('12 sections: Un luogo')).toBe(true);
+  });
+});
+
+describe('move_section', () => {
+  const OROLOGIO = '## Orologio\n\nPrima scossa a mezzanotte.';
+  const SCENE = ['## Scene', scene('S1', 'La casa che cede', 'La casa trema.'), scene('S2', 'Il molo', 'Il mare è nero.'), scene('S3', 'La cripta', 'La cripta è aperta.')].join('\n\n');
+  const INDIZI = '## Indizi\n\nIl quaderno di Neri.';
+  const doc = (...blocks: string[]) => `${FRONT}\n${blocks.join('\n\n')}\n`;
+  const read = (text: string) =>
+    targetsOf(text, templates.avventura)
+      .map((t) => `${t.kind} ${t.target}: ${text.slice(t.from, t.to)}`)
+      .sort();
+
+  it.each([
+    ['before another', { target: 'Indizi', before: 'Scene' }, [OROLOGIO, INDIZI, SCENE]],
+    ['after another', { target: 'Orologio', after: 'Scene' }, [SCENE, OROLOGIO, INDIZI]],
+    ['to the first place', { target: 'indizi', before: 'Orologio' }, [INDIZI, OROLOGIO, SCENE]],
+    ['to the last place', { target: 'Orologio', after: 'Indizi' }, [SCENE, INDIZI, OROLOGIO]],
+  ])('moves a section %s, with every target’s text unchanged', async (_name, args, blocks) => {
+    const s = await setup();
+    expect(doc(OROLOGIO, SCENE, INDIZI)).toBe(ADVENTURE);
+    const answer = await s.value('move_section', args);
+    const text = await s.text();
+    expect(text).toBe(doc(...blocks));
+    expect(read(text)).toEqual(read(ADVENTURE));
+    const title = args.target === 'indizi' ? 'Indizi' : args.target;
+    expect(answer).toMatchObject({ target: title, title, hash: (await s.value('read_document', { target: title })).hash });
+    expect(await s.snapshots()).toEqual([
+      { id: answer.snapshotId, label: `Moved ${title}`, text: ADVENTURE, tool: 'move_section', target: null },
+    ]);
+  });
+
+  it('reports a section out of the template’s order, wherever the problem stands, and none once it is back', async () => {
+    const s = await setup();
+    const answer = await s.value('move_section', { target: 'Indizi', before: 'Scene' });
+    expect(answer.errors).toBe(answer.errorsBefore + 1);
+    // The problem is on «Scene», which did not move.
+    const line = (await s.text()).split('\n').indexOf('## Scene') + 1;
+    expect(answer.problems).toContainEqual(expect.objectContaining({ code: 'section.order', severity: 'error', line }));
+    const back = await s.value('move_section', { target: 'Indizi', after: 'Scene' });
+    expect(back.problems.map((p: { code: string }) => p.code)).not.toContain('section.order');
+    expect(back.errors).toBe(answer.errorsBefore);
+    expect(await s.text()).toBe(ADVENTURE);
+  });
+
+  it('reports a synopsis that is not first any more', async () => {
+    const own = '## Note mie\n\nUna nota.';
+    const synopsis = '## La vicenda in breve\n\nTutto trema.';
+    const s = await setup({ text: doc(synopsis, own, OROLOGIO) });
+    const answer = await s.value('move_section', { target: 'Note mie', before: 'La vicenda in breve' });
+    expect(await s.text()).toBe(doc(own, synopsis, OROLOGIO));
+    expect(answer.problems.map((p: { code: string }) => p.code)).toContain('section.synopsis.first');
+  });
+
+  it('keeps CRLF, the gaps it does not touch, the end of the document and the spaces that end a line', async () => {
+    const s = await setup({ text: '## A  \r\nuno  \r\n\r\n\r\n\r\n## B\r\ndue\r\n## C\r\n\r\ntre' });
+    await s.value('move_section', { target: 'C', before: 'A' });
+    expect(await s.text()).toBe('## C\r\n\r\ntre\r\n\r\n## A  \r\nuno  \r\n\r\n\r\n\r\n## B\r\ndue');
+  });
+
+  it('answers no_changes where the section already is', async () => {
+    const s = await setup();
+    for (const args of [
+      { target: 'Orologio', before: 'Scene' },
+      { target: 'Indizi', after: 'Scene' },
+      { target: 'Scene', before: 'Scene' },
+      { target: 'Scene', after: 'scene' },
+    ]) {
+      expect((await s.call('move_section', args)).error?.code, JSON.stringify(args)).toBe('no_changes');
+    }
+    await s.untouched();
+  });
+
+  it('refuses a scene, a sheet and a character, on either side, and neither or both of before and after', async () => {
+    const s = await setup({
+      text: ADVENTURE.replace('## Indizi', '## Schede\n\n### Donato\n\n- **Tipo:** PNG\n\n### Pregenerati\n\n#### Ada Rossi\n\nAllieva.\n\n## Indizi'),
+    });
+    for (const name of ['S1', 'Donato', 'Pregenerati', 'Ada Rossi']) {
+      expect((await s.call('move_section', { target: name, before: 'Orologio' })).error).toMatchObject({ code: 'not_movable', field: 'target' });
+      expect((await s.call('move_section', { target: 'Orologio', after: name })).error).toMatchObject({ code: 'not_movable', field: 'after' });
+    }
+    expect((await s.call('move_section', { target: 'Orologio' })).error?.code).toBe('invalid_input');
+    expect((await s.call('move_section', { target: 'Orologio', before: 'Scene', after: 'Indizi' })).error?.code).toBe('invalid_input');
+    expect((await s.call('move_section', { target: 'Orologio', after: 'Boh' })).error?.code).toBe('unknown_target');
+    await s.untouched();
+  });
+
+  it('refuses a section whose open fence would swallow the next one', async () => {
+    const s = await setup({ text: `${ADVENTURE}\n\`\`\`\naperto\n` });
+    expect((await s.call('move_section', { target: 'Indizi', before: 'Scene' })).error).toMatchObject({ code: 'invalid_markdown', field: 'target' });
+    await s.untouched();
+  });
+
+  it('moves a campaign’s heading next to one of the same level, with what is under it', async () => {
+    const s = await setup({ category: 'campaign' });
+    const answer = await s.value('move_section', { target: 'Fazioni', before: 'Luoghi' });
+    expect(answer).toMatchObject({ target: 'Fazioni', errors: null, problems: [] });
+    const [luoghi, fazioni] = [CAMPAIGN.slice(CAMPAIGN.indexOf('## Luoghi'), CAMPAIGN.indexOf('\n\n## Fazioni')), '## Fazioni\n\nI Neri.'];
+    expect(await s.text()).toBe(`# La campagna\n\n${fazioni}\n\n${luoghi}\n`);
+    await s.value('move_section', { target: 'La cala', before: 'Il faro' });
+    expect(await s.text()).toBe(
+      `# La campagna\n\n${fazioni}\n\n## Luoghi\n\nIl porto.\n\n### La cala\n\nNascosta.\n\n### Il faro\n\nSpento.\n`,
+    );
+    expect((await s.call('move_section', { target: 'La cala', after: 'Fazioni' })).error).toMatchObject({ code: 'not_movable', field: 'after' });
+  });
+
+  it('moves a ### heading of a campaign under another ##', async () => {
+    const s = await setup({ category: 'campaign', text: '## A\n\n### Uno\n\n1\n\n### Due\n\n2\n\n## B\n\n### Tre\n\n3\n' });
+    await s.value('move_section', { target: 'Uno', after: 'Tre' });
+    expect(await s.text()).toBe('## A\n\n### Due\n\n2\n\n## B\n\n### Tre\n\n3\n\n### Uno\n\n1\n');
+  });
+});
+
+describe('the four tools in the list', () => {
+  it('says which write, which destroy and which can be repeated', async () => {
+    const s = await setup();
+    const tools = await s.tools();
+    const hints = (name: string) => {
+      const a = tools.find((t) => t.name === name)!.annotations!;
+      return [a.readOnlyHint, a.idempotentHint, a.destructiveHint, a.openWorldHint];
+    };
+    expect(hints('update_project')).toEqual([false, true, false, false]);
+    expect(hints('edit_section')).toEqual([false, false, false, false]);
+    expect(hints('replace_sections')).toEqual([false, false, true, false]);
+    expect(hints('move_section')).toEqual([false, false, false, false]);
   });
 });

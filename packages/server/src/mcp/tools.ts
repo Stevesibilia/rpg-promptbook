@@ -69,6 +69,7 @@ export const TOOL_NAMES = [
   'replace_section',
   'edit_section',
   'replace_sections',
+  'move_section',
   'add_scene',
   'list_todo',
   'add_todo',

@@ -545,6 +545,118 @@ export function addScene(
   return apply(caller, project, { tool: 'add_scene', once: true, plan });
 }
 
+// A text without its trailing blank lines, as a target's span ends: the
+// spaces that end its last line stay.
+function withoutTrailingBlankLines(text: string): string {
+  let end = text.length;
+  for (let i = end; i > 0 && isSpace(text[i - 1]); i--) {
+    if (text[i - 1] === '\n') end = i - (text[i - 2] === '\r' ? 2 : 1);
+  }
+  // Nothing but blanks: nothing to keep.
+  return withoutTrailingBlanks(text.slice(0, end)) === '' ? '' : text.slice(0, end);
+}
+
+// The blocks with one blank line between each two, ending as `text` ends.
+function joined(blocks: string[], text: string): string {
+  const eol = /\r?\n/.exec(text)?.[0] ?? '\n';
+  const kept = blocks
+    .map((block, i) => withoutTrailingBlankLines(i === 0 ? block : withoutLeadingBlankLines(block)))
+    .filter((block) => block !== '');
+  return kept.join(eol + eol) + text.slice(withoutTrailingBlankLines(text).length);
+}
+
+const overlaps = (a: Target, b: Target) => a.from < b.to && b.from < a.to;
+
+// What a move must leave as it was: every target with its text, but for the
+// headings above the moved one, whose text holds it or held it.
+const contents = (text: string, targets: Target[], level: number) =>
+  targets
+    .map((t) => JSON.stringify([t.kind, t.target, t.title, t.level, t.level < level ? null : text.slice(t.from, t.to)]))
+    .sort();
+
+// Problems about the order of the whole document, wherever they stand.
+const ORDER_PROBLEMS = new Set(['section.order', 'section.synopsis.first']);
+
+// A section, or a campaign's heading, moved before or after another one
+// (D7), its text unchanged. The template's order stays the one the checks
+// expect.
+export function moveSection(
+  caller: Caller,
+  project: ProjectRow,
+  input: { target: string; before?: string | undefined; after?: string | undefined },
+): Promise<EditResult> {
+  const { before, after } = input;
+  if ((before === undefined) === (after === undefined)) {
+    throw new AppError(400, 'invalid_input', 'Send before or after, one of the two.');
+  }
+  const side = before !== undefined ? 'before' : 'after';
+  return apply(caller, project, {
+    tool: 'move_section',
+    plan: (text, context) => {
+      const { template } = context;
+      const targets = targetsOf(text, template);
+      const find = (name: string, field: string) => {
+        const target = oneTarget(pickTarget(targets, template, name), name);
+        if (target.kind === 'section' || target.kind === 'heading') return target;
+        throw new ToolRefusal(
+          409,
+          'not_movable',
+          `«${target.target}» is a ${target.kind}: only whole sections move. The user moves scenes in the app.`,
+          undefined,
+          field,
+        );
+      };
+      const moved = find(input.target, 'target');
+      const anchor = find((before ?? after)!, side);
+      if (moved.kind === 'heading' && moved.level !== anchor.level) {
+        throw new ToolRefusal(
+          409,
+          'not_movable',
+          `«${moved.target}» is a level ${moved.level} heading and «${anchor.target}» a level ${anchor.level} one: a heading moves next to one of the same level.`,
+          undefined,
+          side,
+        );
+      }
+      const at = side === 'before' ? anchor.from : anchor.to;
+      const block = text.slice(moved.from, moved.to);
+      const gap = at <= moved.from ? text.slice(at, moved.from) : text.slice(moved.to, at);
+      if (overlaps(moved, anchor) || withoutTrailingBlanks(gap) === '') {
+        throw NO_CHANGES(`«${moved.target}» is already there.`);
+      }
+      const next = joined(
+        at <= moved.from
+          ? [text.slice(0, at), block, gap, text.slice(moved.to)]
+          : [text.slice(0, moved.from), gap, block, text.slice(at)],
+        text,
+      );
+      const targetsAfter = targetsOf(next, template);
+      const old = contents(text, targets, moved.level);
+      const now = contents(next, targetsAfter, moved.level);
+      const found = pickTarget(targetsAfter, template, moved.target);
+      if (!found.ok || old.length !== now.length || old.some((item, i) => item !== now[i])) {
+        throw invalidMarkdown(
+          'Moved there, this text would change how other parts of the document read: a code fence left open, for example. Fix the text first.',
+          'target',
+        );
+      }
+      const { from, to } = found.target;
+      const { counts, problems } = compare(text, next, context);
+      const inMoved = inSpan(from, to);
+      return {
+        text: next,
+        label: `Moved ${moved.title}`,
+        result: {
+          target: moved.target,
+          title: moved.title,
+          hash: textHash(block),
+          ...counts,
+          problems: problems((p) => inMoved(p) || ORDER_PROBLEMS.has(p.code)),
+        },
+      };
+    },
+  });
+}
+
 const HIDDEN_COUNTS =
   'Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.';
 
@@ -583,5 +695,19 @@ export function registerEditTools(kit: ToolKit): void {
         ),
     },
     async (args) => replaceSections(kit, await kit.projectOf(args.projectId), args.sections),
+  );
+
+  kit.tool(
+    'move_section',
+    'Move a whole section of an adventure or a one-shot before or after another section, or a heading of a campaign (##, or ### with what is under it) before or after one of the same level, with its text unchanged. Send before or after, one of the two. Scenes, sheets and pregenerated characters are refused with not_movable: scenes keep their ids, and the user moves them in the app. The project’s template decides the order of the sections: one out of that order is moved all the same and reported as a section.order error; to change the order for good, change it in the template. The result has the counts before and after, the problems in the moved section and any problem of order. A snapshot is kept first, and the user can restore it from History. ' +
+      HIDDEN_COUNTS,
+    { title: 'Move a section', readOnly: false, idempotent: false },
+    {
+      projectId,
+      target: requiredText(LIMITS.name).describe('The section to move, as get_outline names it.'),
+      before: requiredText(LIMITS.name).optional().describe('The section to put it before.'),
+      after: requiredText(LIMITS.name).optional().describe('The section to put it after.'),
+    },
+    async (args) => moveSection(kit, await kit.projectOf(args.projectId), args),
   );
 }

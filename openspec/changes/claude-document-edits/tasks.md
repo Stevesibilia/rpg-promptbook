@@ -26,8 +26,8 @@
 
 ## 4. move_section
 
-- [ ] 4.1 `move_section` (D7).
-- [ ] 4.2 Tests: before, after, first, last; the order problem reported; the
+- [x] 4.1 `move_section` (D7).
+- [x] 4.2 Tests: before, after, first, last; the order problem reported; the
       text of every target unchanged; a scene refused; a campaign heading.
 
 ## 5. Everywhere
