@@ -2,9 +2,9 @@
 
 ## 1. Snapshots
 
-- [ ] 1.1 `list_snapshots` and `restore_snapshot` in `mcp/history.ts` (D1,
+- [x] 1.1 `list_snapshots` and `restore_snapshot` in `mcp/history.ts` (D1,
       D2).
-- [ ] 1.2 Tests in a new `test/db/mcp-history.test.ts`: the list after two
+- [x] 1.2 Tests in a new `test/db/mcp-history.test.ts`: the list after two
       edits, by kind, limited; a restore seen by an open client, and taken
       back with the answered id; an id of another project and one that is not
       a UUID.

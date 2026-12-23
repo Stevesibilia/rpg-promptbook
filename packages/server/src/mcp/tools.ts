@@ -36,6 +36,7 @@ import { textHash } from '../snapshots.js';
 import { accountTemplates, latestTemplate, TEMPLATE_ID, templateOfDoc } from '../templates.js';
 import { INSUFFICIENT_SCOPE, RateLimited, toToolError } from './errors.js';
 import { registerBoardTools } from './board.js';
+import { registerHistoryTools } from './history.js';
 import { refOf, registerTemplateTools } from './templates.js';
 import { addScene, check, locate, MARKDOWN_MAX, replaceSection } from './edits.js';
 import type { Db } from '../db.js';
@@ -76,6 +77,8 @@ export const TOOL_NAMES = [
   'add_research_topic',
   'get_brainstorm_log',
   'add_brainstorm_entry',
+  'list_snapshots',
+  'restore_snapshot',
   'get_board',
   'set_scene_prompts',
   'add_image_prompt',
@@ -660,4 +663,5 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
   };
   registerBoardTools(kit);
   registerTemplateTools(kit);
+  registerHistoryTools(kit);
 }

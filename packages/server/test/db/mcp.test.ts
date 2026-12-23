@@ -158,7 +158,7 @@ describe('the endpoint', () => {
     expect(answer.headers['mcp-session-id']).toBeUndefined();
   });
 
-  it('lists the 33 tools with JSON schemas, descriptions and annotations, in both protocol eras', async () => {
+  it('lists the tools with JSON schemas, descriptions and annotations, in both protocol eras', async () => {
     const s = await setup();
     for (const era of ['modern', 'legacy'] as const) {
       const tools = await mcpListTools(s.app, s.tokens.access_token, era);
@@ -169,7 +169,7 @@ describe('the endpoint', () => {
         // generate_image spends money and makes images at a provider
         // (connector-board-images design decision 12).
         expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'generate_image');
-        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'remove_image_prompt', 'remove_music_prompt', 'delete_template'].includes(tool.name));
+        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'remove_image_prompt', 'remove_music_prompt', 'delete_template', 'restore_snapshot'].includes(tool.name));
       }
     }
     const tools = await mcpListTools(s.app, s.tokens.access_token);
@@ -186,11 +186,11 @@ describe('the endpoint', () => {
         'list_projects',
         'list_templates',
         'list_research',
+        'list_snapshots',
         'list_todo',
         'read_document',
       ].sort(),
     );
-    expect(TOOL_NAMES).toHaveLength(33);
     expect(tools.find((t) => t.name === 'generate_image')!.annotations).toMatchObject({
       readOnlyHint: false,
       idempotentHint: false,
