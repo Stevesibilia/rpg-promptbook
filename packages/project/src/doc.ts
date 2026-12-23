@@ -821,14 +821,16 @@ export function addLogEntry(doc: Y.Doc, input: LogEntryInput): LogEntry {
   return entry;
 }
 
-export type LogEntryPatch = Partial<Pick<LogEntry, 'title' | 'ideas' | 'decisions' | 'rejected' | 'questions'>>;
+export type LogEntryPatch = Partial<Pick<LogEntry, 'at' | 'title' | 'ideas' | 'decisions' | 'rejected' | 'questions'>>;
 
 export function updateLogEntry(doc: Y.Doc, id: string, patch: LogEntryPatch): void {
   checkLogEntry(patch);
+  if (patch.at !== undefined) checkAt(patch.at);
   doc.transact(() => {
     const found = findIn(logOf(doc), id);
     if (!found) throw new Error(`No brainstorm entry ${id}`);
     patchItem(found.item, {
+      at: patch.at,
       title: patch.title,
       ideas: patch.ideas && [...patch.ideas],
       decisions: patch.decisions && [...patch.decisions],

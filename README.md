@@ -242,7 +242,11 @@ image prompt, one scene at a time; `add_music_prompt`, `update_music_prompt`
 and `remove_music_prompt` for the General music prompts). These work on a
 campaign's board too; there `set_scene_prompts` and a `scene` image prompt
 answer `not_an_adventure`, since a campaign has no scenes. A new chat about
-a project starts by reading its brainstorm log.
+a project starts by reading its brainstorm log. `add_brainstorm_entry` takes an
+optional date, for a note copied from elsewhere, and `update_brainstorm_entry`
+corrects an entry Claude wrote, never one of yours. `trash_project` moves a
+project to the bin when you ask; restoring it or emptying the bin stays yours,
+in the app.
 
 Claude can also put images on the board. `generate_image` generates 1 to 4
 images on an image prompt through the provider you chose in **Settings →
@@ -269,9 +273,10 @@ The page asks which access to give:
 - **Read your projects:** Claude reads everything and changes nothing.
 - **Read and edit your projects:** Claude also creates projects, edits the
   prep document and adds to-do items, inspiration items, research notes and
-  log entries, writes the board's prompts, generates or attaches board
+  log entries, corrects its own log entries, moves a project to the bin,
+  writes the board's prompts, generates or attaches board
   images, and changes your document templates. It never ticks a to-do item, never rewrites the seed, and
-  deletes nothing except an image prompt with `remove_image_prompt`, whose
+  apart from the bin, deletes nothing except an image prompt with `remove_image_prompt`, whose
   images move to the Unmatched tray, a General music prompt with
   `remove_music_prompt`, whose tracks move there too, and a template no
   project uses with `delete_template`.
@@ -297,7 +302,8 @@ unchanged. An edit of several sections, a move or a change of the project's
 details has no Undo: restore its snapshot from History.
 
 History also keeps the snapshots you save by hand, until you delete them, and
-restores any snapshot. A restore first saves the current text.
+restores any snapshot. A restore first saves the current text. Claude lists and
+restores snapshots too, with `list_snapshots` and `restore_snapshot`.
 
 Claude reads document templates with `list_templates` and `get_template`,
 copies one with `duplicate_template`, and changes one of yours by sending

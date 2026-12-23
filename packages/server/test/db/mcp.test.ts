@@ -170,7 +170,7 @@ describe('the endpoint', () => {
         // generate_image spends money and makes images at a provider
         // (connector-board-images design decision 12).
         expect(tool.annotations?.openWorldHint, tool.name).toBe(tool.name === 'generate_image');
-        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'replace_sections', 'remove_image_prompt', 'remove_music_prompt', 'delete_template'].includes(tool.name));
+        expect(tool.annotations?.destructiveHint, tool.name).toBe(['replace_section', 'replace_sections', 'remove_image_prompt', 'remove_music_prompt', 'delete_template', 'restore_snapshot', 'trash_project'].includes(tool.name));
       }
     }
     const tools = await mcpListTools(s.app, s.tokens.access_token);
@@ -187,6 +187,7 @@ describe('the endpoint', () => {
         'list_projects',
         'list_templates',
         'list_research',
+        'list_snapshots',
         'list_todo',
         'read_document',
       ].sort(),
@@ -305,6 +306,9 @@ describe('who a tool acts as', () => {
     ['save_research_note', { topic: 'Porti', summary: '', facts: [], sources: [] }],
     ['add_research_topic', { names: ['Porti'] }],
     ['add_brainstorm_entry', { title: 'Sera', ideas: [], decisions: [], rejected: [], questions: [] }],
+    ['update_brainstorm_entry', { entryId: 'x', title: 'Sera' }],
+    ['restore_snapshot', { snapshotId: '00000000-0000-0000-0000-000000000000' }],
+    ['trash_project', {}],
   ];
 
   it.each(writes)('refuses %s with a read grant, and changes nothing', async (name, args) => {
@@ -318,11 +322,13 @@ describe('who a tool acts as', () => {
     expect(await storedText(s.id)).toBe(before);
     expect(await db.query('select id from projects')).toEqual(projects);
     expect(await snapshots(s.id)).toEqual([]);
+    expect(await db.query('select id from projects where deleted_at is not null')).toEqual([]);
   });
 
   it('lets a read grant read', async () => {
     const s = await setup({ scope: 'read' });
     expect((await s.call('read_document', { projectId: s.id })).isError).toBe(false);
+    expect((await s.call('list_snapshots', { projectId: s.id })).isError).toBe(false);
   });
 
   it('answers not_found for another user’s project and for one in the bin, to reads and writes', async () => {
@@ -341,12 +347,17 @@ describe('who a tool acts as', () => {
         ['replace_sections', { sections: [{ target: 'S1', markdown: '### S1. X', hash: '0'.repeat(64) }] }],
         ['add_todo', { items: ['x'] }],
         ['add_brainstorm_entry', { title: 'x', ideas: [], decisions: [], rejected: [], questions: [] }],
+        ['update_brainstorm_entry', { entryId: 'x', title: 'x' }],
+        ['list_snapshots', {}],
+        ['restore_snapshot', { snapshotId: '00000000-0000-0000-0000-000000000000' }],
+        ['trash_project', {}],
       ] as const) {
         const outcome = await s.call(name, { projectId, ...args });
         expect(outcome.error?.code, `${name} ${projectId}`).toBe('not_found');
       }
     }
     expect(readLog(await storedDoc(annas))).toEqual([]);
+    expect(await db.query('select id from projects where id = $1 and deleted_at is null', [annas])).toHaveLength(1);
     const listed = (await s.call('list_projects')).value as { id: string }[];
     expect(listed.map((p) => p.id)).toEqual([s.id]);
   });

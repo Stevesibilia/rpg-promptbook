@@ -36,6 +36,7 @@ import { textHash } from '../snapshots.js';
 import { accountTemplates, latestTemplate, TEMPLATE_ID, templateOfDoc } from '../templates.js';
 import { INSUFFICIENT_SCOPE, RateLimited, toToolError } from './errors.js';
 import { registerBoardTools } from './board.js';
+import { entryDate, logDate, registerHistoryTools } from './history.js';
 import { registerProjectTools } from './project.js';
 import { refOf, registerTemplateTools } from './templates.js';
 import { addScene, check, locate, MARKDOWN_MAX, registerEditTools, replaceSection } from './edits.js';
@@ -48,10 +49,12 @@ import type { McpCaller, McpDeps } from './server.js';
 // acts as the grant's user, on that user's projects only and never on one in
 // the bin. Write tools need read_write. No tool writes the seed, ticks or
 // removes a to-do item, or deletes anything: those are the user's, in the
-// app. The exceptions are remove_image_prompt (image-categories design
-// decision 5), which removes an image prompt and never a file, and
-// delete_template (template-connector design decision 1), which deletes a
-// document template no project uses.
+// app. trash_project (claude-history-tools design decision 6) only moves a
+// project to the bin, which the user restores it from. The exceptions to
+// deleting nothing are remove_image_prompt (image-categories design decision
+// 5), which removes an image prompt and never a file, and delete_template
+// (template-connector design decision 1), which deletes a document template no
+// project uses.
 
 export const TOOL_NAMES = [
   'list_projects',
@@ -81,6 +84,10 @@ export const TOOL_NAMES = [
   'add_research_topic',
   'get_brainstorm_log',
   'add_brainstorm_entry',
+  'update_brainstorm_entry',
+  'list_snapshots',
+  'restore_snapshot',
+  'trash_project',
   'get_board',
   'set_scene_prompts',
   'add_image_prompt',
@@ -136,6 +143,7 @@ const webUrl = z
   .string()
   .max(LIMITS.url)
   .refine(isWebUrl, 'must be an http or https address');
+const rejected = z.array(z.strictObject({ idea: requiredText(LIMITS.text), why: text(LIMITS.text) })).max(LIMITS.list);
 const hash = z.string().regex(/^[0-9a-f]{64}$/i, 'must be the 64-character hash read_document answered');
 
 interface Hints {
@@ -172,7 +180,15 @@ export interface ToolKit {
   // The generation start shared with the board's Generate; also the config,
   // the file store and the running jobs the image tools need.
   starter: ImageStarter;
-  schemas: { id: typeof id; projectId: typeof projectId; requiredText: typeof requiredText; text: typeof text; hash: typeof hash };
+  schemas: {
+    id: typeof id;
+    projectId: typeof projectId;
+    requiredText: typeof requiredText;
+    text: typeof text;
+    list: typeof list;
+    rejected: typeof rejected;
+    hash: typeof hash;
+  };
 }
 
 export function registerTools(server: McpServer, caller: McpCaller, { db, sync, log, quota, starter }: McpDeps): void {
@@ -624,18 +640,20 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'add_brainstorm_entry',
-    'Write one entry at the end of a brainstorm about a project: a title, the ideas, the decisions, the rejected ideas each with why, and the open questions. It is dated now, and the next chat reads it first.',
+    'Write one entry at the end of a brainstorm about a project: a title, the ideas, the decisions, the rejected ideas each with why, and the open questions. It is dated now, and the next chat reads it first. Send date only when the entry is from another day, such as when copying an older note into the log.',
     { title: 'Add a brainstorm entry', readOnly: false, idempotent: false },
     {
       projectId,
       title: requiredText(LIMITS.name),
       ideas: list,
       decisions: list,
-      rejected: z.array(z.strictObject({ idea: requiredText(LIMITS.text), why: text(LIMITS.text) })).max(LIMITS.list),
+      rejected,
       questions: list,
+      date: logDate.optional(),
     },
     async (args) => {
       const project = await projectOf(args.projectId);
+      const at = args.date === undefined ? undefined : entryDate(args.date);
       const entry = await write(project, (doc) =>
         addLogEntry(doc, {
           title: args.title,
@@ -644,6 +662,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
           rejected: args.rejected,
           questions: args.questions,
           by: 'claude',
+          ...(at !== undefined && { at }),
         }),
       );
       return { entry };
@@ -661,10 +680,11 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     sync,
     caller,
     starter,
-    schemas: { id, projectId, requiredText, text, hash },
+    schemas: { id, projectId, requiredText, text, list, rejected, hash },
   };
   registerProjectTools(kit);
   registerEditTools(kit);
   registerBoardTools(kit);
   registerTemplateTools(kit);
+  registerHistoryTools(kit);
 }
