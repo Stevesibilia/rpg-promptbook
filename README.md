@@ -281,7 +281,11 @@ when it was last used. **Revoke** cuts it off at once; to use it again,
 connect it from claude.ai.
 
 Claude edits one section, scene, sheet or pregenerated character at a time, and only the text it has
-read. Checks never refuse an edit: Claude gets the document's errors and
+read: whole with `replace_section`, or one passage with `edit_section`.
+`replace_sections` writes up to 20 of them in one call, all or none, and
+`move_section` moves a section before or after another; one out of the
+template's order is reported, not refused. `update_project` changes the title,
+the status and the front matter's fields. Checks never refuse an edit: Claude gets the document's errors and
 warnings before and after it, and the problems in the text it wrote. Problems
 you have hidden are left out of those counts and listed marked as dismissed
 or snoozed, so Claude leaves them alone unless you ask.
@@ -289,7 +293,8 @@ or snoozed, so Claude leaves them alone unless you ask.
 Before every edit the server saves a snapshot of the document, kept 30 days.
 The Document view then shows a banner: **Compare** opens the change in
 History, and **Undo** puts back what Claude replaced while that part is
-unchanged.
+unchanged. An edit of several sections, a move or a change of the project's
+details has no Undo: restore its snapshot from History.
 
 History also keeps the snapshots you save by hand, until you delete them, and
 restores any snapshot. A restore first saves the current text.

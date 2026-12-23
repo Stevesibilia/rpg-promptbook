@@ -32,10 +32,10 @@
 
 ## 5. Everywhere
 
-- [ ] 5.1 Every new tool in the read-grant and other-user tests of
+- [x] 5.1 Every new tool in the read-grant and other-user tests of
       `mcp.test.ts`; annotations (D8); D10.
-- [ ] 5.2 `INSTRUCTIONS`: the paragraph on editing names `edit_section` for a
+- [x] 5.2 `INSTRUCTIONS`: the paragraph on editing names `edit_section` for a
       small change and `replace_sections` for several.
-- [ ] 5.3 `README.md` and `docs/design.md`, a few sentences.
-- [ ] 5.4 Typecheck, server build, all package tests with
+- [x] 5.3 `README.md` and `docs/design.md`, a few sentences.
+- [x] 5.4 Typecheck, server build, all package tests with
       `TEST_DATABASE_URL`, Prettier on the Markdown touched, in containers.

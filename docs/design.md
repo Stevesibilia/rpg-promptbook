@@ -369,6 +369,13 @@ README says how to connect it.
   and the problems in the edited text, as information. Problems the user
   hid are left out of the counts and listed marked `hidden` (dismissed, or
   snoozed with its `until`) (#31).
+- **Finer edits (#72, `claude-document-edits`):** `edit_section` replaces one
+  passage that is in the target exactly once, with no hash;
+  `replace_sections` writes several targets or none, with one snapshot;
+  `move_section` moves a section, and an order that is not the template's is
+  reported, not refused. `update_project` changes the title, the status and
+  the front matter, whose other lines keep their bytes; the title and the
+  system are written both there and in the project's metadata.
 
 ### Brainstorm memory
 

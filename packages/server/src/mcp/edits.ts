@@ -8,8 +8,8 @@ import {
   readMeta,
   targetsOf,
   templateOf,
-  type HiddenEntry,
   type FoundTarget,
+  type HiddenEntry,
   type Target,
 } from 'promptbook-project';
 import { z } from 'zod';
@@ -24,9 +24,10 @@ import { ToolRefusal } from './errors.js';
 import type { ToolKit } from './tools.js';
 
 // Claude's edits of the prep document by target (connector design decisions 5
-// and 13, claude-document-edits design decisions D5 to D7): never over text Claude has not read, always after a
-// snapshot of the text it replaces, always through the live document; the
-// checks are reported, never a reason to refuse (#27).
+// and 13, claude-document-edits design decisions D5 to D7): never over text
+// Claude has not read, always after a snapshot of the text it replaces, always
+// through the live document; the checks are reported, never a reason to
+// refuse (#27).
 
 export const MARKDOWN_MAX = 100_000;
 
