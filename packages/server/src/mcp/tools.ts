@@ -36,8 +36,9 @@ import { textHash } from '../snapshots.js';
 import { accountTemplates, latestTemplate, TEMPLATE_ID, templateOfDoc } from '../templates.js';
 import { INSUFFICIENT_SCOPE, RateLimited, toToolError } from './errors.js';
 import { registerBoardTools } from './board.js';
+import { registerProjectTools } from './project.js';
 import { refOf, registerTemplateTools } from './templates.js';
-import { addScene, check, locate, MARKDOWN_MAX, replaceSection } from './edits.js';
+import { addScene, check, locate, MARKDOWN_MAX, registerEditTools, replaceSection } from './edits.js';
 import type { Db } from '../db.js';
 import type { ImageStarter } from '../images/start.js';
 import type { Sync } from '../sync.js';
@@ -56,6 +57,7 @@ export const TOOL_NAMES = [
   'list_projects',
   'get_project',
   'create_project',
+  'update_project',
   'list_templates',
   'get_template',
   'duplicate_template',
@@ -65,6 +67,9 @@ export const TOOL_NAMES = [
   'get_outline',
   'read_document',
   'replace_section',
+  'edit_section',
+  'replace_sections',
+  'move_section',
   'add_scene',
   'list_todo',
   'add_todo',
@@ -93,7 +98,7 @@ const READ_LOG_FIRST = 'At the start of a new chat about a project, read its bra
 export const INSTRUCTIONS = [
   'Promptbook holds the prep of tabletop role-playing games: campaigns, adventures and one-shots.',
   `${READ_LOG_FIRST} At the end of a brainstorm, write one entry with add_brainstorm_entry: the ideas, the decisions, the rejected ideas with why, and the open questions.`,
-  'To edit the prep document, read the section first with read_document, then send replace_section the hash you read, keeping the heading and its column mark ({principale} or {laterale}) when it has one. The template’s field names (Luogo e momento, [!leggi]…) stay in Italian.',
+  'To edit the prep document, read the section first with read_document, then send replace_section the hash you read, keeping the heading and its column mark ({principale} or {laterale}) when it has one. For a small change send edit_section only the passage and its new wording; for several sections send them together with replace_sections. The template’s field names (Luogo e momento, [!leggi]…) stay in Italian.',
   'Document templates set a project’s sections, scene fields and boxes. To change one, read it with get_template, then send save_template_version the whole template with the version you read; built-ins are read-only, so duplicate_template first. Projects keep their version until update_project_template moves them.',
   'For a board’s prompts, read get_board first. Image prompts come in five categories: Scenes (any number per scene), General, PCs, NPCs and Handouts (a name and a prompt each); add them with add_image_prompt, change them with update_image_prompt. Write them with the rules get_board gives in imageRules: for GPT Image and Nano Banana when the account generates on the board, for Midjourney otherwise. A campaign’s board has no scenes: General, PCs, NPCs and Handouts, and General music for the whole campaign. Music is one Suno prompt per scene, written with set_scene_prompts, plus any number of General music prompts for the whole adventure or campaign (a main theme, combat, ambience), written with add_music_prompt and update_music_prompt. generate_image makes images on a prompt and spends the user’s money; attach_atelier_image puts an image already in Atelier on a prompt.',
 ].join('\n');
@@ -131,7 +136,7 @@ const webUrl = z
   .string()
   .max(LIMITS.url)
   .refine(isWebUrl, 'must be an http or https address');
-const HASH = /^[0-9a-f]{64}$/i;
+const hash = z.string().regex(/^[0-9a-f]{64}$/i, 'must be the 64-character hash read_document answered');
 
 interface Hints {
   title: string;
@@ -167,7 +172,7 @@ export interface ToolKit {
   // The generation start shared with the board's Generate; also the config,
   // the file store and the running jobs the image tools need.
   starter: ImageStarter;
-  schemas: { id: typeof id; projectId: typeof projectId; requiredText: typeof requiredText; text: typeof text };
+  schemas: { id: typeof id; projectId: typeof projectId; requiredText: typeof requiredText; text: typeof text; hash: typeof hash };
 }
 
 export function registerTools(server: McpServer, caller: McpCaller, { db, sync, log, quota, starter }: McpDeps): void {
@@ -394,7 +399,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'read_document',
-    'Read a project’s prep document in Markdown: the whole of it, or one target from get_outline (a section’s name, a scene id such as S3, a sheet’s name, the pregenerated characters block’s name (Pregenerati) or a pregenerated character’s name; for a campaign a heading’s text). Answers the text and its hash, which replace_section needs.',
+    'Read a project’s prep document in Markdown: the whole of it, or one target from get_outline (a section’s name, a scene id such as S3, a sheet’s name, the pregenerated characters block’s name (Pregenerati) or a pregenerated character’s name; for a campaign a heading’s text). Answers the text and its hash, which replace_section and replace_sections need.',
     { title: 'Read the document', readOnly: true, idempotent: true },
     {
       projectId,
@@ -419,11 +424,11 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
       projectId,
       target: requiredText(LIMITS.name).describe('The target as read_document named it.'),
       markdown: z.string().min(1, 'is required').max(MARKDOWN_MAX).describe('The new text, heading included.'),
-      hash: z.string().regex(HASH, 'must be the 64-character hash read_document answered'),
+      hash,
     },
     async (args) => {
       const project = await projectOf(args.projectId);
-      return replaceSection(db, sync, project, caller.userId, caller.grantId, args);
+      return replaceSection(kit, project, args);
     },
   );
 
@@ -445,7 +450,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     },
     async (args) => {
       const project = await projectOf(args.projectId);
-      return addScene(db, sync, project, caller.userId, caller.grantId, args);
+      return addScene(kit, project, args);
     },
   );
 
@@ -656,8 +661,10 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     sync,
     caller,
     starter,
-    schemas: { id, projectId, requiredText, text },
+    schemas: { id, projectId, requiredText, text, hash },
   };
+  registerProjectTools(kit);
+  registerEditTools(kit);
   registerBoardTools(kit);
   registerTemplateTools(kit);
 }

@@ -1,4 +1,5 @@
 import type { Document } from '@hocuspocus/server';
+import type { TextEdit } from 'promptbook-format';
 import type * as Y from 'yjs';
 import type { Sync } from './sync.js';
 
@@ -75,25 +76,47 @@ export async function withLiveDocument<T>(
 const isHighSurrogate = (code: number) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
 
-// Makes the prep document read `next` with the smallest edit: the common
-// prefix and suffix stay, and one delete and one insert change what is
-// between, so cursors and concurrent typing elsewhere survive. Never splits
-// a surrogate pair. Call it inside a transaction.
-export function setDocumentText(doc: Y.Doc, next: string): void {
+// Makes the edits in the prep document, each one made as small as it can be:
+// the start and the end it shares with the text it replaces stay, and one
+// delete and one insert change what is between, so cursors and concurrent
+// typing elsewhere survive, the text between two edits included. Never splits
+// a surrogate pair. The edits are in text order, on the text as it is, and do
+// not overlap. Call it inside a transaction.
+export function editDocumentText(doc: Y.Doc, edits: readonly TextEdit[]): void {
   const text = doc.getText('document');
-  const old = text.toString();
-  if (old === next) return;
-  const max = Math.min(old.length, next.length);
-  let start = 0;
-  while (start < max && old.charCodeAt(start) === next.charCodeAt(start)) start++;
-  if (start > 0 && isHighSurrogate(old.charCodeAt(start - 1))) start--;
-  let end = 0;
-  while (end < max - start && old.charCodeAt(old.length - 1 - end) === next.charCodeAt(next.length - 1 - end)) end++;
-  if (end > 0 && isLowSurrogate(old.charCodeAt(old.length - end))) end--;
-  const removed = old.length - start - end;
-  if (removed > 0) text.delete(start, removed);
-  const inserted = next.slice(start, next.length - end);
-  if (inserted) text.insert(start, inserted);
+  const whole = text.toString();
+  // From the last, so each edit's positions still hold.
+  for (const { from, to, insert: next } of [...edits].reverse()) {
+    const old = whole.slice(from, to);
+    if (old === next) continue;
+    const max = Math.min(old.length, next.length);
+    let start = 0;
+    while (start < max && old.charCodeAt(start) === next.charCodeAt(start)) start++;
+    if (start > 0 && isHighSurrogate(old.charCodeAt(start - 1))) start--;
+    let end = 0;
+    while (end < max - start && old.charCodeAt(old.length - 1 - end) === next.charCodeAt(next.length - 1 - end)) end++;
+    if (end > 0 && isLowSurrogate(old.charCodeAt(old.length - end))) end--;
+    const removed = old.length - start - end;
+    if (removed > 0) text.delete(from + start, removed);
+    const inserted = next.slice(start, next.length - end);
+    if (inserted) text.insert(from + start, inserted);
+  }
+}
+
+// Makes the prep document read `next` with one such edit.
+export function setDocumentText(doc: Y.Doc, next: string): void {
+  editDocumentText(doc, [{ from: 0, to: doc.getText('document').length, insert: next }]);
+}
+
+// The text the edits give, as editDocumentText leaves it.
+export function editedText(text: string, edits: readonly TextEdit[]): string {
+  let out = '';
+  let at = 0;
+  for (const { from, to, insert } of edits) {
+    out += text.slice(at, from) + insert;
+    at = to;
+  }
+  return out + text.slice(at);
 }
 
 // Tells a project's open clients that a snapshot was made, when any has it

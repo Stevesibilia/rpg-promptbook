@@ -283,6 +283,12 @@ export function setStatus(doc: Y.Doc, status: Status): void {
   doc.transact(() => metaOf(doc).set('status', status));
 }
 
+// The game system by its name, '' for none. The front matter's `sistema` is
+// a separate value: callers that change one write the other.
+export function setSystem(doc: Y.Doc, system: string): void {
+  doc.transact(() => metaOf(doc).set('system', system));
+}
+
 // Null makes the project stand-alone. A campaign never belongs to one.
 export function setCampaign(doc: Y.Doc, campaignId: string | null): void {
   if (campaignId !== null && readMeta(doc).category === 'campaign') {

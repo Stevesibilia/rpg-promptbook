@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
-import { setDocumentText } from '../../src/live.js';
+import { editDocumentText, editedText, setDocumentText } from '../../src/live.js';
 
 // The delta one setDocumentText makes, as a client receiving it sees it.
 function deltaOf(old: string, next: string): unknown[] {
@@ -48,5 +48,35 @@ describe('setDocumentText', () => {
     const cursor = Y.createRelativePositionFromTypeIndex(text, 15);
     doc.transact(() => setDocumentText(doc, 'Prima, riscritta.\n\nSeconda.\n'));
     expect(Y.createAbsolutePositionFromRelativePosition(cursor, doc)?.index).toBe(26);
+  });
+});
+
+describe('editDocumentText', () => {
+  const run = (old: string, edits: { from: number; to: number; insert: string }[]) => {
+    const doc = new Y.Doc();
+    const text = doc.getText('document');
+    text.insert(0, old);
+    let delta: unknown[] = [];
+    text.observe((event) => (delta = event.delta));
+    doc.transact(() => editDocumentText(doc, edits));
+    expect(text.toString()).toBe(editedText(old, edits));
+    return { text: text.toString(), delta };
+  };
+
+  it('changes each part on its own, trimmed, and leaves the text between', () => {
+    expect(
+      run('uno vecchio, in mezzo, due vecchio', [
+        { from: 0, to: 11, insert: 'uno nuovo' },
+        { from: 23, to: 34, insert: 'due nuovo' },
+      ]).delta,
+    ).toEqual([{ retain: 4 }, { delete: 6 }, { insert: 'nuov' }, { retain: 17 }, { delete: 6 }, { insert: 'nuov' }]);
+  });
+
+  it('puts an insertion before an edit that starts there, and after one that ends there', () => {
+    expect(run('abcd', [{ from: 0, to: 1, insert: 'A' }, { from: 1, to: 1, insert: '-' }, { from: 1, to: 2, insert: 'B' }]).text).toBe('A-Bcd');
+  });
+
+  it('never splits a surrogate pair', () => {
+    expect(run('a😀b😀c', [{ from: 1, to: 3, insert: '😁' }, { from: 4, to: 6, insert: '🙀' }]).text).toBe('a😁b🙀c');
   });
 });
