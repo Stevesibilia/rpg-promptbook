@@ -92,6 +92,23 @@ moved or replaced is kept but not carried along: it lands where the old text
 was, at the old place of a moved section or beside the new text of a replaced
 one.
 
+**D12. Accepted while building.**
+
+- `edit_section`, `replace_sections` and `move_section` plan again, up to
+  three times, when the document moves under them, every check included, then
+  answer `document_busy`. One attempt would refuse the call whenever the user
+  types anywhere. `replace_section` and `add_scene` keep their one attempt.
+- Every edit also checks, inside the write, that the project's template is
+  the one it was planned with.
+- Front matter closed with `...` counts as not closed, as in the format
+  package. Front matter written as `{a: 1}` is refused.
+- A changed key loses the comment on its own lines. A key that already reads
+  as the value sent is left as written.
+- Removing a key that sits between a `|+` text and a blank line is refused:
+  the blank line would join that text.
+- A move leaves one blank line around the moved block and at the place it
+  left.
+
 ## Rejected
 
 - A separate `rename_project`: `update_project` covers it.
