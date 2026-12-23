@@ -1,4 +1,4 @@
-import { readHidden } from 'promptbook-project';
+import { LIMITS, readHidden, readLog, updateLogEntry, type LogEntry, type LogEntryPatch } from 'promptbook-project';
 import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { getSnapshot, listSnapshots, restoreSnapshot, snapshotKinds } from '../snapshots.js';
@@ -7,12 +7,68 @@ import { check } from './edits.js';
 import type { ToolKit } from './tools.js';
 
 // A project's history and its end as tools (claude-history-tools design):
-// Claude lists and restores snapshots as History does in the app.
+// Claude lists and restores snapshots as History does in the app, and
+// corrects the brainstorm entries it wrote.
 
 const SNAPSHOTS_LIMIT = 20;
+const DAY_MS = 86_400_000;
 
-export function registerHistoryTools({ tool, projectOf, docOf, db, sync, caller, schemas }: ToolKit): void {
-  const { id, projectId } = schemas;
+// A brainstorm entry's date as a tool takes it.
+export const logDate = z
+  .string()
+  .max(40)
+  .describe('YYYY-MM-DD, or an ISO 8601 date-time with its offset. Not in the future.');
+
+// The date as the log stores it: a day alone is noon UTC, so that it reads as
+// the same day in the owner's time zone.
+export function entryDate(value: string): string {
+  const day = z.iso.date().safeParse(value).success;
+  if (!day && !z.iso.datetime({ offset: true }).safeParse(value).success) {
+    throw new AppError(400, 'invalid_input', 'date: must be YYYY-MM-DD or an ISO 8601 date-time with its offset.');
+  }
+  const at = new Date(day ? `${value}T12:00:00.000Z` : value);
+  if (at.getTime() > Date.now() + DAY_MS) throw new AppError(400, 'invalid_input', 'date: is in the future.');
+  return at.toISOString();
+}
+
+export function registerHistoryTools({ tool, projectOf, docOf, write, db, sync, caller, schemas }: ToolKit): void {
+  const { id, projectId, requiredText, list, rejected } = schemas;
+
+  // The brainstorm log.
+
+  tool(
+    'update_brainstorm_entry',
+    'Correct a brainstorm entry you wrote, its date included: send the fields to change, and the others stay. A list sent replaces the whole list. An entry the user wrote cannot be changed.',
+    { title: 'Correct a brainstorm entry', readOnly: false, idempotent: true },
+    {
+      projectId,
+      entryId: id.describe('The entry’s id, from get_brainstorm_log.'),
+      title: requiredText(LIMITS.name).optional(),
+      ideas: list.optional(),
+      decisions: list.optional(),
+      rejected: rejected.optional(),
+      questions: list.optional(),
+      date: logDate.optional(),
+    },
+    async (args) => {
+      const { projectId: project, entryId, date, ...fields } = args;
+      const patch: LogEntryPatch = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+      if (date !== undefined) patch.at = entryDate(date);
+      if (Object.keys(patch).length === 0) {
+        throw new AppError(400, 'invalid_input', 'Send at least one of title, ideas, decisions, rejected, questions, date.');
+      }
+      const entry = await write(await projectOf(project), (doc): LogEntry => {
+        const found = readLog(doc).find((e) => e.id === entryId);
+        if (!found) throw new AppError(404, 'not_found', 'No brainstorm entry with that id. get_brainstorm_log shows them.');
+        if (found.by !== 'claude') {
+          throw new AppError(409, 'not_claudes_entry', 'The user wrote that entry: it cannot be changed from here.');
+        }
+        updateLogEntry(doc, entryId, patch);
+        return readLog(doc).find((e) => e.id === entryId)!;
+      });
+      return { entry };
+    },
+  );
 
   // Snapshots.
 

@@ -11,10 +11,10 @@
 
 ## 2. Brainstorm
 
-- [ ] 2.1 `date` in `LogEntryPatch` and `updateLogEntry`, with unit tests.
-- [ ] 2.2 `update_brainstorm_entry` and the date in `add_brainstorm_entry`
+- [x] 2.1 `date` in `LogEntryPatch` and `updateLogEntry`, with unit tests.
+- [x] 2.2 `update_brainstorm_entry` and the date in `add_brainstorm_entry`
       (D3, D4).
-- [ ] 2.3 Tests: an old date puts the entry below newer ones; one field
+- [x] 2.3 Tests: an old date puts the entry below newer ones; one field
       changed and the others kept; a user's entry refused; a bad and a future
       date; no field.
 

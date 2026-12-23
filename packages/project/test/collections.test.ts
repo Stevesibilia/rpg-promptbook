@@ -410,6 +410,17 @@ describe('brainstorm log', () => {
     expect(readLog(doc).map((e) => e.id)).toEqual([first.id]);
   });
 
+  it('moves an entry by its date, and refuses a bad one without changing it', () => {
+    const doc = project();
+    const older = addLogEntry(doc, entry({ title: 'Prima', at: '2026-10-18T09:00:00.000Z' }));
+    const newer = addLogEntry(doc, entry({ title: 'Dopo', at: '2026-10-19T09:00:00.000Z' }));
+    updateLogEntry(doc, newer.id, { at: '2026-10-04T12:00:00.000Z' });
+    expect(readLog(doc).map((e) => e.id)).toEqual([older.id, newer.id]);
+    expect(readLog(doc)[1]).toEqual({ ...newer, at: '2026-10-04T12:00:00.000Z' });
+    expect(() => updateLogEntry(doc, older.id, { title: 'No', at: '2026-10-04' })).toThrow('at: "2026-10-04"');
+    expect(readLog(doc)[0]).toEqual(older);
+  });
+
   it('takes at most 1000 entries', () => {
     const doc = project();
     for (let i = 0; i < 1000; i++) addLogEntry(doc, entry({ at: '2026-10-19T09:00:00.000Z' }));

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { readDocument } from 'promptbook-project';
+import { addLogEntry, readDocument, readLog } from 'promptbook-project';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { setDocumentText, withLiveDocument } from '../../src/live.js';
@@ -137,5 +137,74 @@ describe('snapshots', () => {
     }
     expect(await storedText(other)).toBe(EDITED);
     expect(await db.query('select id from snapshots order by id')).toEqual(before);
+  });
+});
+
+const entry = (title: string, rest: Record<string, unknown> = {}) => ({
+  title,
+  ideas: ['Un’idea'],
+  decisions: ['Una scelta'],
+  rejected: [{ idea: 'Un drago', why: 'fuori tono' }],
+  questions: ['Chi paga?'],
+  ...rest,
+});
+
+const add = async (s: Setup, title: string, rest: Record<string, unknown> = {}) =>
+  (await s.call('add_brainstorm_entry', { projectId: s.id, ...entry(title, rest) })).value.entry as {
+    id: string;
+    at: string;
+  };
+
+const log = async (s: Setup) => readLog(await storedDoc(s.id));
+
+describe('the brainstorm log', () => {
+  it('puts an entry of an older day below the newer ones, at noon UTC', async () => {
+    const s = await setup();
+    await add(s, 'Dicembre', { date: '2026-12-01' });
+    const older = await add(s, 'Ottobre', { date: '2026-10-04' });
+    expect(older.at).toBe('2026-10-04T12:00:00.000Z');
+    expect((await log(s)).map((e) => e.title)).toEqual(['Dicembre', 'Ottobre']);
+  });
+
+  it('corrects the fields sent and keeps the others, the date included', async () => {
+    const s = await setup();
+    const first = await add(s, 'Prima', { date: '2026-10-04' });
+    const second = await add(s, 'Seconda', { date: '2026-10-05' });
+    const [before] = (await log(s)).filter((e) => e.id === second.id);
+    const changed = await s.call('update_brainstorm_entry', { projectId: s.id, entryId: second.id, ideas: [] });
+    expect(changed.value.entry).toEqual({ ...before, ideas: [] });
+    await s.call('update_brainstorm_entry', { projectId: s.id, entryId: second.id, date: '2026-10-03T23:30:00+02:00' });
+    const after = await log(s);
+    expect(after.map((e) => e.id)).toEqual([first.id, second.id]);
+    expect(after[1]).toEqual({ ...before, ideas: [], at: '2026-10-03T21:30:00.000Z' });
+  });
+
+  it('refuses an entry the user wrote and an unknown id, and changes nothing', async () => {
+    const s = await setup();
+    const mine = await withLiveDocument(s.app.sync, s.id, s.user.id, (doc) =>
+      addLogEntry(doc, { ...entry('Mia'), by: 'user' }),
+    );
+    const before = await log(s);
+    const theirs = await s.call('update_brainstorm_entry', { projectId: s.id, entryId: mine.id, title: 'Sua' });
+    expect(theirs.error?.code).toBe('not_claudes_entry');
+    const unknown = await s.call('update_brainstorm_entry', { projectId: s.id, entryId: 'gone', title: 'Sua' });
+    expect(unknown.error?.code).toBe('not_found');
+    expect(await log(s)).toEqual(before);
+  });
+
+  it('refuses a bad date, a future one and no field, and changes nothing', async () => {
+    const s = await setup();
+    const { id: entryId } = await add(s, 'Sera');
+    const before = await log(s);
+    const tomorrowAndMore = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    for (const date of ['ieri', '2026-02-30', '2026-10-04T12:00:00', tomorrowAndMore]) {
+      const added = await s.call('add_brainstorm_entry', { projectId: s.id, ...entry('No', { date }) });
+      expect(added.error?.code, date).toBe('invalid_input');
+      const updated = await s.call('update_brainstorm_entry', { projectId: s.id, entryId, title: 'No', date });
+      expect(updated.error?.code, date).toBe('invalid_input');
+    }
+    const empty = await s.call('update_brainstorm_entry', { projectId: s.id, entryId });
+    expect(empty.error?.code).toBe('invalid_input');
+    expect(await log(s)).toEqual(before);
   });
 });
