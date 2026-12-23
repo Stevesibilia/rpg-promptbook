@@ -27,8 +27,8 @@
 
 ## 4. Everywhere
 
-- [ ] 4.1 Every new tool in the read-grant and other-user tests of
+- [x] 4.1 Every new tool in the read-grant and other-user tests of
       `mcp.test.ts`; annotations; D7.
-- [ ] 4.2 `README.md` and `docs/design.md`, a few sentences.
-- [ ] 4.3 Typecheck, server build, all package tests with
+- [x] 4.2 `README.md` and `docs/design.md`, a few sentences.
+- [x] 4.3 Typecheck, server build, all package tests with
       `TEST_DATABASE_URL`, Prettier on the Markdown touched, in containers.
