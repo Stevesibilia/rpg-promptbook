@@ -181,8 +181,8 @@ and a message a model can act on, never a stack trace.
 ### Requirement: Tools
 
 The endpoint SHALL offer the tools this specification names, with input
-schemas, descriptions and annotations. No tool SHALL write the seed, tick or
-remove to-do items, or delete anything for good, except
+schemas, descriptions and annotations. No tool SHALL change a seed that
+has text, tick or remove to-do items, or delete anything for good, except
 `remove_image_prompt`, which removes an image prompt and never a file,
 `remove_music_prompt`, which removes a General music prompt and never a
 file, and `delete_template`, which deletes a document template no project
@@ -204,6 +204,12 @@ without a reload.
   Randazzo» and the category one-shot
 - **THEN** a draft one-shot exists with the user's one-shot skeleton and
   to-do template and no seed
+
+#### Scenario: Project created with a seed
+
+- **WHEN** Claude calls `create_project` with a seed
+- **THEN** the project's Inspiration view shows that text as its seed, with
+  one version dated now
 
 #### Scenario: Board tools listed
 
@@ -931,6 +937,10 @@ document SHALL keep its bytes. Front matter that cannot be read SHALL be
 refused with `invalid_front_matter`. A snapshot SHALL be stored first when
 the text changes.
 
+It SHALL also take a seed while the project's seed is empty. When the seed
+has a different text, the call SHALL be refused with `seed_exists` and change
+nothing.
+
 #### Scenario: Project renamed
 
 - **WHEN** a project is open in the app and Claude calls `update_project`
@@ -949,6 +959,17 @@ the text changes.
   does not have
 - **THEN** the call fails with `unknown_key`, lists the valid keys, and
   nothing changes
+
+#### Scenario: Empty seed filled
+
+- **WHEN** Claude calls `update_project` with a seed on a project without one
+- **THEN** the project has that seed, and no snapshot is stored
+
+#### Scenario: Seed already written
+
+- **WHEN** Claude calls `update_project` with a seed and a title on a project
+  whose user wrote a seed
+- **THEN** the call fails with `seed_exists`, and the seed and the title stay
 
 ### Requirement: Editing one passage through the connector
 

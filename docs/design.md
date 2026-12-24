@@ -298,7 +298,9 @@ Each project keeps the spark it started from, apart from the prep document.
 
 - **Seed:** a Markdown field for the original idea, as first written. It is
   never rewritten by the editor or by Claude; changes are kept as dated
-  versions, so the first idea can always be read again.
+  versions, so the first idea can always be read again. Claude can write it
+  only where there is none: when it creates a project, or on one with an empty
+  seed (#78).
 - **Sources of inspiration:** a list of items under the seed, each a link, a
   quote, an image or a note, with a line on why it matters (a film, a myth, a
   song, a news story, a place).
@@ -353,7 +355,7 @@ README says how to connect it.
   list, inspiration, research topics and notes, the brainstorm log, the
   board's prompts, and the board's images (`generate_image`,
   `attach_atelier_image`, #61). Claude can add and edit; it never ticks a to-do item and
-  never rewrites the seed, and the only thing it deletes is an image prompt
+  never changes a seed that has text, and the only thing it deletes is an image prompt
   (`remove_image_prompt`, #36), whose images go to the Unmatched tray. It
   moves a project to the bin with `trash_project` (#73); only the user
   restores it or empties the bin. The

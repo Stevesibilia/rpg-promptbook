@@ -275,7 +275,8 @@ The page asks which access to give:
   prep document and adds to-do items, inspiration items, research notes and
   log entries, corrects its own log entries, moves a project to the bin,
   writes the board's prompts, generates or attaches board
-  images, and changes your document templates. It never ticks a to-do item, never rewrites the seed, and
+  images, and changes your document templates. It never ticks a to-do item, fills a
+  project's seed only when it has none and never changes one, and
   apart from the bin, deletes nothing except an image prompt with `remove_image_prompt`, whose
   images move to the Unmatched tray, a General music prompt with
   `remove_music_prompt`, whose tracks move there too, and a template no
