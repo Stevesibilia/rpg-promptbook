@@ -1,5 +1,7 @@
 import type { Template, TemplateRef, TextEdit } from 'promptbook-format';
 import {
+  addSeedVersion,
+  currentSeed,
   FrontMatterError,
   frontMatterEdits,
   LIMITS,
@@ -31,10 +33,14 @@ import type { ToolKit } from './tools.js';
 
 const KEYS_MAX = 30;
 
+// A seed as a tool takes it: the length the app's New project dialog takes.
+export const seedText = z.string().trim().min(1, 'is required').max(10_000);
+
 interface Details {
   title?: string | undefined;
   status?: Status | undefined;
   frontMatter?: Record<string, FrontMatterValue> | undefined;
+  seed?: string | undefined;
 }
 
 // What a call changes, read against the project's template.
@@ -80,8 +86,21 @@ const sameRef = (a: TemplateRef, b: TemplateRef) => a.id === b.id && a.version =
 
 async function updateProject({ db, sync, caller }: ToolKit, project: ProjectRow, details: Details) {
   const extra = await accountTemplates(db, caller.userId);
+  // The seed is the user's once it has text (claude-seed design D2); the same
+  // text again is no change.
+  const seedFree = (doc: Y.Doc) =>
+    details.seed === undefined || currentSeed(doc).trim() === '' || currentSeed(doc) === details.seed;
   // Everything a call can refuse is refused here, before anything changes.
   const plan = (doc: Y.Doc) => {
+    if (!seedFree(doc)) {
+      throw new ToolRefusal(
+        409,
+        'seed_exists',
+        'The project already has a seed, which only the user changes, in the app. Nothing changed.',
+        undefined,
+        'seed',
+      );
+    }
     const meta = readMeta(doc);
     const template = templateOf(meta, extra);
     const { keys, system } = changesOf(details, template);
@@ -98,6 +117,7 @@ async function updateProject({ db, sync, caller }: ToolKit, project: ProjectRow,
     if (details.title !== undefined) setTitle(doc, details.title);
     if (details.status !== undefined) setStatus(doc, details.status);
     if (system !== undefined) setSystem(doc, system);
+    if (details.seed !== undefined) addSeedVersion(doc, details.seed);
   };
 
   const live = await openLiveDocument(sync, project.id, caller.userId);
@@ -117,7 +137,7 @@ async function updateProject({ db, sync, caller }: ToolKit, project: ProjectRow,
           planned = plan(live.doc);
           return planned.edits;
         },
-        still: (doc) => sameRef(readMeta(doc).template, planned.ref),
+        still: (doc) => sameRef(readMeta(doc).template, planned.ref) && seedFree(doc),
         also: (doc) => {
           // The title as it was when the write replaced it.
           planned.previousTitle = readMeta(doc).title;
@@ -159,7 +179,7 @@ export function registerProjectTools(kit: ToolKit): void {
   const value = z.string().trim().max(LIMITS.text);
   kit.tool(
     'update_project',
-    'Change a project’s title, its status, or fields of its document’s front matter, any of them in one call. The title is written in the projects list and in the front matter. Front matter fields are the keys of the project’s template (get_template lists them in `meta`): a text, a list of texts, or null to remove the key; the game system’s key (sistema) also sets the project’s system. Every other line of the document stays as it is. When the text changes a snapshot is kept first, and the user can restore it from History. Refused with invalid_front_matter when the front matter cannot be read.',
+    'Change a project’s title, its status, or fields of its document’s front matter, or fill its seed when it has none, any of them in one call. The title is written in the projects list and in the front matter. Front matter fields are the keys of the project’s template (get_template lists them in `meta`): a text, a list of texts, or null to remove the key; the game system’s key (sistema) also sets the project’s system. A seed that already has text is the user’s: it is refused with seed_exists. Every other line of the document stays as it is. When the text changes a snapshot is kept first, and the user can restore it from History. Refused with invalid_front_matter when the front matter cannot be read.',
     { title: 'Update a project’s details', readOnly: false, idempotent: true },
     {
       projectId: kit.schemas.projectId,
@@ -174,10 +194,13 @@ export function registerProjectTools(kit: ToolKit): void {
         .refine((fields) => Object.keys(fields).length <= KEYS_MAX, `must have at most ${KEYS_MAX} keys`)
         .optional()
         .describe('The fields to change, by key; the title goes in title.'),
+      seed: seedText
+        .optional()
+        .describe('The user’s original idea, in the user’s own words, not improved or summed up. Only for a project with no seed.'),
     },
     async (args) => {
-      if (args.title === undefined && args.status === undefined && Object.keys(args.frontMatter ?? {}).length === 0) {
-        throw new AppError(400, 'invalid_input', 'Send at least one of title, status and frontMatter.');
+      if (args.title === undefined && args.status === undefined && args.seed === undefined && Object.keys(args.frontMatter ?? {}).length === 0) {
+        throw new AppError(400, 'invalid_input', 'Send at least one of title, status, frontMatter and seed.');
       }
       return updateProject(kit, await kit.projectOf(args.projectId), args);
     },

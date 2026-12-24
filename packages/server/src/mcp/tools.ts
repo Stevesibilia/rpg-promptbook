@@ -37,7 +37,7 @@ import { accountTemplates, latestTemplate, TEMPLATE_ID, templateOfDoc } from '..
 import { INSUFFICIENT_SCOPE, RateLimited, toToolError } from './errors.js';
 import { registerBoardTools } from './board.js';
 import { entryDate, logDate, registerHistoryTools } from './history.js';
-import { registerProjectTools } from './project.js';
+import { registerProjectTools, seedText } from './project.js';
 import { refOf, registerTemplateTools } from './templates.js';
 import { addScene, check, locate, MARKDOWN_MAX, registerEditTools, replaceSection } from './edits.js';
 import type { Db } from '../db.js';
@@ -47,14 +47,14 @@ import type { McpCaller, McpDeps } from './server.js';
 
 // The project as a set of tools (connector design decision 11). Every tool
 // acts as the grant's user, on that user's projects only and never on one in
-// the bin. Write tools need read_write. No tool writes the seed, ticks or
-// removes a to-do item, or deletes anything: those are the user's, in the
-// app. trash_project (claude-history-tools design decision 6) only moves a
-// project to the bin, which the user restores it from. The exceptions to
-// deleting nothing are remove_image_prompt (image-categories design decision
-// 5), which removes an image prompt and never a file, and delete_template
-// (template-connector design decision 1), which deletes a document template no
-// project uses.
+// the bin. Write tools need read_write. No tool changes a seed that has text
+// (claude-seed design D2), ticks or removes a to-do item, or deletes anything:
+// those are the user's, in the app. trash_project (claude-history-tools design
+// decision 6) only moves a project to the bin, which the user restores it
+// from. The exceptions to deleting nothing are remove_image_prompt
+// (image-categories design decision 5), which removes an image prompt and
+// never a file, and delete_template (template-connector design decision 1),
+// which deletes a document template no project uses.
 
 export const TOOL_NAMES = [
   'list_projects',
@@ -351,7 +351,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'create_project',
-    'Create a project as a draft, with your settings’ skeleton document and to-do list for its category, and no seed. Its document template is the one you name, of the category’s kind (list_templates), or your default for the category when you name none. Returns its id.',
+    'Create a project as a draft, with your settings’ skeleton document and to-do list for its category. When it starts from an idea of the user’s, send that idea as its seed. Its document template is the one you name, of the category’s kind (list_templates), or your default for the category when you name none. Returns its id.',
     { title: 'Create a project', readOnly: false, idempotent: false },
     {
       title: requiredText(LIMITS.name),
@@ -364,6 +364,9 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
         })
         .optional()
         .describe('The document template; your default for the category when omitted.'),
+      seed: seedText
+        .optional()
+        .describe('The user’s original idea, in the user’s own words, not improved or summed up. You cannot change it later.'),
     },
     async (args) => {
       if (args.campaignId !== undefined) {
@@ -376,6 +379,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
         title: args.title,
         category: args.category,
         campaignId: args.campaignId ?? null,
+        seed: args.seed,
         ...(args.template ? { template: await refOf(kit, args.template) } : {}),
       });
       return { id: project.id, project };
@@ -503,7 +507,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'get_inspiration',
-    'A project’s seed, every version with its date (the current one last), and its sources of inspiration, newest first. The seed is the user’s: read it, never rewrite it.',
+    'A project’s seed, every version with its date (the current one last), and its sources of inspiration, newest first. The seed is the user’s: read it, never rewrite it. When it is empty, update_project can fill it with the user’s idea.',
     { title: 'Get the inspiration', readOnly: true, idempotent: true },
     { projectId },
     async (args) => {

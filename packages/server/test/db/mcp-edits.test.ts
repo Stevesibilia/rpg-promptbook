@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { templates } from 'promptbook-format';
-import { readDocument, readMeta, targetsOf } from 'promptbook-project';
+import { addSeedVersion, readDocument, readMeta, seedVersions, targetsOf } from 'promptbook-project';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { setDocumentText, withLiveDocument } from '../../src/live.js';
@@ -102,6 +102,7 @@ async function setup({ category = 'adventure', text }: { category?: string; text
     call,
     value,
     snapshots,
+    stored,
     tools: () => mcpListTools(app, tokens.access_token),
     text: async () => readDocument(await stored()),
     // One item of replace_sections, with the hash of the text as it is now.
@@ -202,6 +203,35 @@ describe('update_project', () => {
     expect(await s.text()).toBe(`---\ntitolo: Il giro\n---\n${CAMPAIGN}`);
   });
 
+  const seeds = async (s: Awaited<ReturnType<typeof setup>>) =>
+    ((await s.value('get_inspiration')).seed as { text: string }[]).map((v) => v.text);
+
+  it('creates a project with a seed', async () => {
+    const s = await setup();
+    const { id } = await s.value('create_project', { projectId: undefined, title: 'Nuova', category: 'one-shot', seed: ' Un *faro* spento. ' });
+    expect((await s.value('get_project', { projectId: id })).seed).toBe('Un *faro* spento.');
+    expect((await s.call('create_project', { projectId: undefined, title: 'X', category: 'one-shot', seed: ' ' })).isError).toBe(true);
+  });
+
+  it('fills an empty seed, alone or with a title, and takes the same text again', async () => {
+    const s = await setup();
+    expect((await s.value('update_project', { seed: 'Un faro spento.' })).snapshotId).toBeNull();
+    await s.untouched();
+    expect((await s.value('update_project', { seed: 'Un faro spento.', title: 'Il faro' })).snapshotId).not.toBeNull();
+    expect(await seeds(s)).toEqual(['Un faro spento.']);
+    expect((await s.meta()).title).toBe('Il faro');
+  });
+
+  it('refuses a seed when the project has one, and changes nothing', async () => {
+    const s = await setup();
+    await withLiveDocument(s.app.sync, s.id, s.user.id, (doc) => addSeedVersion(doc, 'La mia idea.'));
+    const { error } = await s.call('update_project', { seed: 'Altro.', title: 'X', status: 'complete' });
+    expect(error).toMatchObject({ code: 'seed_exists', field: 'seed' });
+    expect(await seeds(s)).toEqual(['La mia idea.']);
+    await s.untouched();
+    expect(await s.meta()).toMatchObject({ title: TITLE, status: 'draft' });
+  });
+
   it('refuses an unknown key with the valid ones, the title’s key, a list as system, and a call with nothing to change', async () => {
     const s = await setup();
     const unknown = (await s.call('update_project', { title: 'X', status: 'complete', frontMatter: { colore: 'rosso' } })).error;
@@ -280,6 +310,16 @@ describe('text typed between the checks and the write', () => {
     );
     expect(one.error?.code).toBe('text_not_found');
     await s.untouched();
+  });
+
+  it('leaves everything alone when the user writes the seed meanwhile', async () => {
+    const s = await setup();
+    const mine = () => withLiveDocument(s.app.sync, s.id, s.user.id, (doc) => addSeedVersion(doc, 'La mia idea.'));
+    const outcome = await whileStoring(() => s.call('update_project', { title: 'Nuovo', seed: 'Altro.' }), mine);
+    expect(outcome.error?.code).toBe('seed_exists');
+    await s.untouched();
+    expect((await s.meta()).title).toBe(TITLE);
+    expect(seedVersions((await s.stored())!).map((v) => v.text)).toEqual(['La mia idea.']);
   });
 
   it('leaves the title and the status alone when the front matter breaks meanwhile', async () => {
