@@ -783,7 +783,7 @@ export function toLayoutInput(
         }
       : null,
     tabs: [
-      text(values['linguetta']) ?? 'Apertura',
+      tabName(values['linguetta']) ?? 'Apertura',
       ...ids,
       ...(referencesPrint ? [tabOf(references.sheetsTitle)] : []),
     ],
@@ -807,6 +807,12 @@ export function toLayoutInput(
     scenes: scenes.map((s) => scene(template, model, s, sheetsPrint)),
     references: { ...references, print: referencesPrint },
   };
+}
+
+// YAML reads `linguetta: 1890` as a number and `linguetta: true` as a boolean:
+// both name the tab, by YAML's value (`24.10` gives «24.1»).
+function tabName(value: JsonValue | undefined): string | null {
+  return text(typeof value === 'number' || typeof value === 'boolean' ? String(value) : value);
 }
 
 // `autore` is one name, or a list of names joined with «, ».

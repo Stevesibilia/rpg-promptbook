@@ -16,7 +16,11 @@ name that tab, but the layout never reads it. A template that renames
 - The last tab reads the first word of the sheets section's heading in the
   template, as a campaign's tabs do.
 - The footer and the review's thumbnails use the same names.
-- A name too wide for its tab prints smaller, so it stays inside.
+- A name of several words wraps inside its tab. It prints smaller only when
+  its longest word is too wide, or its lines too tall, for the tab.
+- A `linguetta` that YAML reads as a number or a boolean (`1890`) names the
+  tab too.
+- Each scene lights its own tab, also when two scenes have the same id.
 
 An adventure without `linguetta` changes: «Notte» becomes «Apertura».
 

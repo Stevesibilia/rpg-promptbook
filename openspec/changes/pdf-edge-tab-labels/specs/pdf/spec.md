@@ -6,8 +6,14 @@ The first edge tab of an adventure's PDF SHALL read the front matter key
 `linguetta`, or «Apertura» when the key is missing or empty. The tab of the
 references SHALL read the first word of the heading the template gives the
 sheets section. The footer and the review's thumbnails SHALL name these
-parts from the same texts. A name wider than its tab SHALL print smaller,
-inside the tab.
+parts from the same texts, whole. A `linguetta` that YAML reads as a number
+or a boolean SHALL name the tab with that value as text.
+
+A name of several words SHALL wrap inside its tab. It SHALL print smaller
+only when its longest word is wider than the tab, or its lines are taller.
+
+The pages of a scene with an id SHALL light that scene's own tab, also when
+another tab has the same name.
 
 #### Scenario: No name set
 
@@ -24,3 +30,20 @@ inside the tab.
 - **WHEN** the template names its sheets section «Sfide»
 - **THEN** the last tab reads «Sfide» and the footer of its pages
   «Sfide e riferimenti»
+
+#### Scenario: Name of several words
+
+- **WHEN** the front matter has `linguetta: Dal 24 giugno`
+- **THEN** the first tab reads «Dal 24 giugno» on two lines, at the size of a
+  short name, and the footer reads it whole
+
+#### Scenario: Numeric name
+
+- **WHEN** the front matter has `linguetta: 1890`
+- **THEN** the first tab reads «1890»
+
+#### Scenario: Two scenes with the same id
+
+- **WHEN** two scenes have the id `S2`
+- **THEN** the pages of the first light the first `S2` tab, and the pages of
+  the second light the second

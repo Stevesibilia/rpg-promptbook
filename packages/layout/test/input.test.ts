@@ -35,6 +35,14 @@ describe('toLayoutInput on Sabaoth', () => {
     expect(named('linguetta: "  "')).toBe('Apertura');
   });
 
+  it('names the opening tab from a `linguetta` that YAML reads as a number or a boolean', () => {
+    const named = (line: string) => layout(text.replace(/^---\n/, `---\n${line}\n`)).tabs[0];
+    expect(named('linguetta: 1890')).toBe('1890');
+    expect(named('linguetta: 2')).toBe('2');
+    expect(named('linguetta: 0')).toBe('0');
+    expect(named('linguetta: true')).toBe('true');
+  });
+
   it('names the references tab after the template\'s sheets section', () => {
     const template = structuredClone(templates.avventura) as AdventureTemplateInput;
     const sheets = template.sections.find((s) => s.role === 'sheets')!;
