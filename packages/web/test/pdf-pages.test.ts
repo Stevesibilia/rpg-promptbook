@@ -57,7 +57,7 @@ describe('the thumbnails', () => {
     const positions = [
       at('part', 1, 'Cover'),
       at('block', 1),
-      at('part', 1, 'Notte'),
+      at('part', 1, 'Apertura'),
       at('part', 2, 'Inizio'),
       at('scene', 4, 'S1'),
       at('block', 5),

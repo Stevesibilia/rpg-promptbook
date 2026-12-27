@@ -24,8 +24,27 @@ describe('toLayoutInput on Sabaoth', () => {
     });
   });
 
-  it('has a tab for the night, each scene and the sheets', () => {
-    expect(input.tabs).toEqual(['Notte', 'S1', 'S2', 'S3', 'S4', 'S5', 'Schede']);
+  it('has a tab for the opening, each scene and the sheets', () => {
+    expect(input.tabs).toEqual(['Apertura', 'S1', 'S2', 'S3', 'S4', 'S5', 'Schede']);
+  });
+
+  it('names the opening tab from `linguetta`, unless it is empty', () => {
+    const named = (line: string) => layout(text.replace(/^---\n/, `---\n${line}\n`)).tabs[0];
+    expect(named('linguetta: Giorno')).toBe('Giorno');
+    expect(named('linguetta:')).toBe('Apertura');
+    expect(named('linguetta: "  "')).toBe('Apertura');
+  });
+
+  it('names the references tab after the template\'s sheets section', () => {
+    const template = structuredClone(templates.avventura) as AdventureTemplateInput;
+    const sheets = template.sections.find((s) => s.role === 'sheets')!;
+    sheets.name = 'Sfide';
+    delete sheets.heading;
+    const renamed = defineTemplate(template);
+    const { model } = parseAdventure(text.replace('## Schede', '## Sfide'), { template: renamed });
+    const sfide = toLayoutInput(model, defaultLayoutOptions, project, renamed);
+    expect(sfide.tabs.at(-1)).toBe('Sfide');
+    expect(sfide.references.sheetsTitle).toBe('Sfide');
   });
 
   it('prints the system line above the title and the setting under it', () => {
@@ -411,7 +430,7 @@ describe('role sections left out', () => {
   it('«Scene» drops every scene and its tab', () => {
     const input = leaveOut('scenes')(sabaoth());
     expect(input.scenes).toEqual([]);
-    expect(input.tabs).toEqual(['Notte', 'Schede']);
+    expect(input.tabs).toEqual(['Apertura', 'Schede']);
   });
 
   it('«Schede» drops the sheets and «Pregenerati», and references print as text', () => {
@@ -429,7 +448,7 @@ describe('role sections left out', () => {
     const empty = layout('---\ntitolo: Vuota\n---\n\nSolo testo.\n');
     expect(empty.night.overviewTitle).toBeNull();
     expect(empty.references.print).toBe(false);
-    expect(empty.tabs).toEqual(['Notte']);
+    expect(empty.tabs).toEqual(['Apertura']);
     expect(layout(sabaoth()).references.print).toBe(true);
   });
 

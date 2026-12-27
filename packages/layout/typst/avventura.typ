@@ -32,7 +32,8 @@
   context [#metadata((..value, page: here().page(), y: here().position().y.pt(), x: here().position().x.pt()))<pb-pos>]
 }
 
-// The edge tab and the footer's section from here on.
+// The edge tab, as an index into the input's tabs, and the footer's section
+// from here on.
 #let part-mark(tab, section) = [#metadata((tab: tab, section: section))<pb-part>]
 
 // The mark that applies to the current page: the first one on it, else the
@@ -303,8 +304,11 @@
       let current = if mark != none { mark.tab } else { none }
       place(top + right, dy: 12mm + 8mm, stack(
         spacing: 1mm,
-        ..input.tabs.map(t => {
-          let on = t == current
+        ..input.tabs.enumerate().map(((i, t)) => {
+          let on = i == current
+          // A name wider than its tab prints smaller, inside it.
+          let wide = measure(plex-text(weight: 600, size: 8.5pt, t)).width
+          let size = 8.5pt * calc.min(1, 9mm / calc.max(wide, 1pt))
           box(
             width: 10mm,
             height: if t.len() > 3 { 18mm } else { 10mm },
@@ -312,7 +316,7 @@
             stroke: if ink-saver { if on { 0.6pt + accent } else { 0.3pt + rule } } else { none },
             align(center + horizon, plex-text(
               weight: 600,
-              size: 8.5pt,
+              size: size,
               fill: if on and not ink-saver { white } else if on { accent } else { grey },
               t,
             )),
@@ -322,11 +326,17 @@
     },
   )
 
+  // A scene's tab: the opening's comes first, so the scenes' start at 1.
+  let scene-tab(id) = {
+    let at = input.tabs.slice(1).position(t => t == id)
+    if at != none { at + 1 }
+  }
+
   // ---- Apertura: the cover, «La vicenda in breve», «Antefatto» ----------
 
   let cover = input.cover
   pos("part", cover.from, id: "cover", label: "Cover")
-  part-mark("Notte", "La notte")
+  part-mark(0, input.tabs.first())
   block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 3mm), below: 3mm, {
     if cover.over.len() > 0 {
       pos("block", cover.over.first().from)
@@ -372,7 +382,7 @@
   let night = input.night
   let follows = cover.synopsis == none and cover.backstory == none and input.own.cover.len() == 0
   if not follows { pagebreak(weak: true) }
-  pos("part", night.from, id: "night", label: "Notte")
+  pos("part", night.from, id: "night", label: input.tabs.first())
   if night.overviewTitle != none {
     section-heading(night.overviewTitle, from: if night.overview != none { night.overview.from })
   }
@@ -695,7 +705,7 @@
     // The scene header: the id, the title, «Luogo e momento».
     block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 2.5mm), below: 3mm, {
       pos("scene", scene.from, id: scene.id, label: if scene.id != "" { scene.id } else { scene.title })
-      part-mark(scene.id, heading-text)
+      part-mark(scene-tab(scene.id), heading-text)
       grid(
         columns: (auto, 1fr),
         column-gutter: 4mm,
@@ -787,8 +797,8 @@
   let refs = input.references
   if refs.print {
     pagebreak(weak: true)
-    pos("part", refs.from, id: "references", label: "Schede")
-    part-mark("Schede", "Schede e riferimenti")
+    pos("part", refs.from, id: "references", label: input.tabs.last())
+    part-mark(input.tabs.len() - 1, refs.sheetsTitle + " e riferimenti")
     if refs.clues != none {
       section-heading(refs.clues.title, from: refs.clues.from)
       any-blocks(refs.clues.blocks, table: "small")
