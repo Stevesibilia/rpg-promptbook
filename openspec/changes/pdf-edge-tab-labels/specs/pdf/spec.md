@@ -47,3 +47,34 @@ another tab has the same name.
 - **WHEN** two scenes have the id `S2`
 - **THEN** the pages of the first light the first `S2` tab, and the pages of
   the second light the second
+
+## MODIFIED Requirements
+
+### Requirement: Campaign tabs and footer
+
+A campaign's pages SHALL carry an edge tab for each section that starts a
+page, up to twelve, labelled with the first word of its title, with the
+current section's tab filled and none filled before the first. The footer
+SHALL show the title and the section the page opens in, then the author,
+the copyright and the short licence when set, then the page number. The
+review's thumbnails SHALL be labelled with the section in progress.
+A tab's name wider than its tab SHALL print smaller, inside the tab.
+
+#### Scenario: Tabs
+
+- **WHEN** a campaign on «Campagna» v2 is printed
+- **THEN** every page shows the tabs «Fronti», «PNG», «Archi» and «Fili», and
+  page 1 has none filled
+
+#### Scenario: A page that opens inside a section
+
+- **WHEN** «Fronti» runs onto page 3 and «Fazioni» starts lower on it
+- **THEN** page 3's footer reads «<title> · Fronti» and its «Fronti» tab is
+  filled
+
+#### Scenario: A long tab name
+
+- **WHEN** a section that starts a page is titled «Controrivoluzionari in
+  città»
+- **THEN** its tab reads «Controrivoluzionari», in smaller type, inside the
+  tab

@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib';
-import { parseAdventure, templates } from 'promptbook-format';
+import { parseAdventure, parseCampaign, templates } from 'promptbook-format';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createEngine, defaultLayoutOptions, toLayoutInput, type Engine } from '../src/index.js';
+import { createEngine, defaultLayoutOptions, toCampaignLayoutInput, toLayoutInput, type Engine } from '../src/index.js';
 import { nodeAssets } from './helpers.js';
 
 // One engine in this file: a second one keeps vitest from exiting.
@@ -91,5 +91,19 @@ describe('the edge tabs in the PDF', () => {
     const { names, pages } = await tabsOf({ scenes: [scene('S1', 'Uno'), scene('S2', 'Due'), scene('S2', 'Tre')] });
     expect(names).toEqual(['Apertura', 'S1', 'S2', 'S2', 'Schede']);
     expect(pages.map((tabs) => tabs.flatMap((t, i) => (t.on ? [i] : [])))).toEqual([[0], [1], [2], [3], [4]]);
+  });
+});
+
+describe("the edge tabs in a campaign's PDF", () => {
+  it('shrinks a long first word to fit its tab, and leaves a short one alone', async () => {
+    const template = templates.campagnaV2;
+    const doc = '---\ntitolo: Prova\n---\n\n## Fronti\n\nTesto.\n';
+    const input = toCampaignLayoutInput(parseCampaign(doc, { template }), defaultLayoutOptions, { title: 'Prova' }, template);
+    // The template's own sections have short names: the long one goes in here.
+    const tabs = ['Controrivoluzionari', ...input.tabs];
+    const [long, short] = drawnTabs(await engine.pdf({ ...input, tabs }))[0]!;
+    expect(long!.lines).toHaveLength(1);
+    expect(long!.lines[0]!.size).toBeLessThan(6);
+    expect(short!.lines).toEqual([expect.objectContaining({ size: 8.5 })]);
   });
 });

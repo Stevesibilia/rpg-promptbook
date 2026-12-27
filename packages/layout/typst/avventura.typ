@@ -51,6 +51,11 @@
 
 #let label-text(body) = plex-text(weight: 600, size: 8.5pt, tracking: 0.08em, fill: accent, upper(body))
 
+// ---- Shared with campagna.typ -------------------------------------------
+//
+// Helpers that read the tints take `ink-saver` as a named argument; the
+// `avventura` function binds it once (`md.with(ink-saver: …)`).
+
 // The name of an edge tab, wrapped inside its box. The longest word sets the
 // type size; lines taller than the box shrink it further. Needs a context.
 #let tab-name(name, height, fill) = {
@@ -63,11 +68,6 @@
   while size > 1pt and measure(set-at(size)).height > height - 1mm { size *= 0.95 }
   set-at(size)
 }
-
-// ---- Shared with campagna.typ -------------------------------------------
-//
-// Helpers that read the tints take `ink-saver` as a named argument; the
-// `avventura` function binds it once (`md.with(ink-saver: …)`).
 
 // The page of a sheet, for «Tenente Donato, p. 12».
 #let page-of(target) = context {

@@ -21,10 +21,12 @@ name that tab, but the layout never reads it. A template that renames
 - A `linguetta` that YAML reads as a number or a boolean (`1890`) names the
   tab too.
 - Each scene lights its own tab, also when two scenes have the same id.
+- A campaign's tabs fit their names the same way (owner request, 2026-12-27).
 
 An adventure without `linguetta` changes: «Notte» becomes «Apertura».
 
 ## Impact
 
-- `promptbook-layout`: `src/input.ts`, `typst/avventura.typ`.
+- `promptbook-layout`: `src/input.ts`, `typst/avventura.typ`,
+  `typst/campagna.typ`.
 - Spec: `pdf`.

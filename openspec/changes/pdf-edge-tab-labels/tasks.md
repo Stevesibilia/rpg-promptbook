@@ -11,3 +11,5 @@
       scene has its own tab index, with no search by label.
 - [x] 1.6 Tests on the printed PDF: a wrapped name, a name taller than its
       tab, two scenes with the same id. A numeric `linguetta` in the input.
+- [x] 1.7 `campagna.typ`: the tabs fit their names as the adventure's do, with
+      a test on the printed PDF.
