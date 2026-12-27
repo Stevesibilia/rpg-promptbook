@@ -367,11 +367,13 @@ const toast = (page: Page) => page.locator('.toast');
 const UNKNOWN = 'Se il tempo stringe';
 const THREAT = 'is a sheet with a kind (Minaccia) but is not listed';
 
-// «Wed 28 Oct»: a snooze's end as the app shows it, this year.
-const snoozeDay = (ms: number) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(
-    new Date(Date.now() + ms),
-  );
+// «Wed 28 Oct», or «Sun 3 Jan 2027» in another year: a snooze's end as the
+// app shows it.
+const snoozeDay = (ms: number) => {
+  const end = new Date(Date.now() + ms);
+  const day = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(end);
+  return end.getFullYear() === new Date().getFullYear() ? day : `${day} ${end.getFullYear()}`;
+};
 const DAY = 86_400_000;
 
 // Dismisses «Se il tempo stringe» from its tooltip.
