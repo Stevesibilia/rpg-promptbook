@@ -37,6 +37,11 @@ describe('the PDF of Sabaoth', () => {
     }
   });
 
+  it('labels the opening and the references with their tabs', () => {
+    const label = (id: string) => built.positions.find((p) => p.kind === 'part' && p.id === id)!.label;
+    expect([label('night'), label('references')]).toEqual(['Apertura', 'Schede']);
+  });
+
   it('starts every scene on a new page', () => {
     const scenes = built.positions.filter((p) => p.kind === 'scene');
     expect(scenes.map((s) => s.id)).toEqual(['S1', 'S2', 'S3', 'S4', 'S5']);

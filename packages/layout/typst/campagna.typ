@@ -9,7 +9,7 @@
 
 #import "/cmarker/lib.typ" as cmarker
 #import "/avventura.typ": (
-  ink, accent, paper-tint, grey, rule, tab-tint, serif, fell, plex, plex-text,
+  ink, accent, paper-tint, grey, rule, tab-tint, serif, fell, plex, plex-text, tab-name,
   pos, part-mark, label-text, page-of, h3, md, section-heading,
 )
 
@@ -137,16 +137,16 @@
         spacing: 1mm,
         ..input.tabs.enumerate().map(((i, t)) => {
           let on = i == current
+          let height = if t.len() > 3 { 18mm } else { 10mm }
           box(
             width: 10mm,
-            height: if t.len() > 3 { 18mm } else { 10mm },
+            height: height,
             fill: if on { if ink-saver { white } else { accent } } else { tint(tab-tint) },
             stroke: if ink-saver { if on { 0.6pt + accent } else { 0.3pt + rule } } else { none },
-            align(center + horizon, plex-text(
-              weight: 600,
-              size: 8.5pt,
-              fill: if on and not ink-saver { white } else if on { accent } else { grey },
+            align(center + horizon, tab-name(
               t,
+              height,
+              if on and not ink-saver { white } else if on { accent } else { grey },
             )),
           )
         }),

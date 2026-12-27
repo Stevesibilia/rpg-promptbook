@@ -22,6 +22,7 @@ import {
   type Sheet,
   type SheetKindField,
 } from 'promptbook-format';
+import { tabOf } from './campaign.js';
 import { licenceShort, licenceUrl } from './licence.js';
 
 export interface LayoutOptions {
@@ -177,7 +178,8 @@ export interface LayoutInput {
   author: string | null;
   copyright: string | null;
   licence: { short: string; full: string; url: string | null } | null;
-  // The edge tabs: "Notte", "S1"…"Sn", "Schede".
+  // The edge tabs: the opening's (`linguetta`, else "Apertura"), "S1"…"Sn",
+  // and the references', named after the sheets section ("Schede").
   tabs: string[];
   // The sections without a role, by the part they print after.
   own: Record<OwnSlot, LayoutOwnSection[]>;
@@ -780,7 +782,11 @@ export function toLayoutInput(
           url: licenceUrl(model.meta.licence),
         }
       : null,
-    tabs: ['Notte', ...ids, ...(referencesPrint ? ['Schede'] : [])],
+    tabs: [
+      tabName(values['linguetta']) ?? 'Apertura',
+      ...ids,
+      ...(referencesPrint ? [tabOf(references.sheetsTitle)] : []),
+    ],
     own,
     cover: {
       from: start,
@@ -801,6 +807,12 @@ export function toLayoutInput(
     scenes: scenes.map((s) => scene(template, model, s, sheetsPrint)),
     references: { ...references, print: referencesPrint },
   };
+}
+
+// YAML reads `linguetta: 1890` as a number and `linguetta: true` as a boolean:
+// both name the tab, by YAML's value (`24.10` gives «24.1»).
+function tabName(value: JsonValue | undefined): string | null {
+  return text(typeof value === 'number' || typeof value === 'boolean' ? String(value) : value);
 }
 
 // `autore` is one name, or a list of names joined with «, ».

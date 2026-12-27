@@ -340,7 +340,7 @@ describe('the PDF of every built-in kind', () => {
     const merged: LayoutInput = {
       ...inputs[0]!,
       title: 'Le schede di tutti i sistemi',
-      tabs: ['Notte', ...systems.map((_, i) => `S${i + 1}`), 'Schede'],
+      tabs: ['Apertura', ...systems.map((_, i) => `S${i + 1}`), 'Schede'],
       scenes: inputs.map((input, i) => ({ ...input.scenes[0]!, id: `S${i + 1}` })),
       references: {
         ...inputs[0]!.references,

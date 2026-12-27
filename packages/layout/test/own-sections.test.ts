@@ -106,12 +106,13 @@ describe('sections left out', () => {
 describe('the built-in template', () => {
   // Recorded on main before game systems (tasks 0.1 of system-threat-sheets),
   // re-baselined 2026-11-06 by owner decision: tight leading in talent
-  // paragraphs. The text is the same as before.
+  // paragraphs, and 2026-12-27: the opening tab reads «Apertura» instead of
+  // «Notte», and so does its footer. The rest of the text is the same.
   const hashes: [string, Partial<typeof defaultLayoutOptions>, number, string][] = [
-    ['the default options', {}, 302113, '42adc6e28813cb30fb2e983c7a5d31bfc46e69a602437bf4d154b06014357318'],
-    ['ink saver', { inkSaver: true }, 298454, 'e785911a3083f997691b678fbde6e81f96b5427d550a4b1afbffc715d71fd52a'],
-    ['no pregenerated', { pregenerated: false }, 288029, '842e47e98588059b2c6d404139e8d8219010ac93dbd2c7a92c57edb5a34be7a2'],
-    ['US letter', { paper: 'us-letter' }, 303189, 'f92bb33ea0e6debcff49775beb60f6e551d03219678fd0b699ef5d9f40ad97d8'],
+    ['the default options', {}, 302405, '27b8e8e36e59753477beea72b5b7c770b6329929cbe3025f93b2ea3d3c3ce404'],
+    ['ink saver', { inkSaver: true }, 298733, 'b1c00319a84117183afa7669dff4c0c180f4effc04fa817d2b038f8c0b061e9c'],
+    ['no pregenerated', { pregenerated: false }, 288308, 'af393133eb147fb7538d2cccbd88c5b24a279c643c7aa26925c433797f52b84e'],
+    ['US letter', { paper: 'us-letter' }, 303591, '426e63167d20e1d0b30e6eb266189c5999958d75db3b2b120847de0ff09fec8c'],
   ];
   it.each(hashes)('prints Sabaoth with the recorded bytes, %s', async (_, options, length, hash) => {
     const t = templates.avventura;
