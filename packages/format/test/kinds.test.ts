@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { defineTemplate, parseAdventure, templates, type AdventureTemplateInput, type Sheet } from '../src/index.js';
+import { defineSystems, defineTemplate, parseAdventure, templates, type AdventureTemplateInput, type Sheet } from '../src/index.js';
 import { splitList } from '../src/parse/kinds.js';
 import { kindSamples, sheetMarkdown, sheetsDocument } from './kind-samples.js';
+import { applyEdits } from './checks.helpers.js';
 import { parse } from './helpers.js';
 
 const fixture = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
@@ -409,6 +410,96 @@ describe('sheet problems', () => {
   it('takes grade words only from required choices: Outgunned levels mark nothing', () => {
     const text = sheetsDocument('Outgunned', ['### Lefty\n\n- **Tipo:** Cattivo\n- **Grinta:** 8\n- **Nota:** Critico in tutto']);
     expect(own(text)).toEqual([]);
+  });
+});
+
+describe('a type that almost names a kind', () => {
+  const near = (text: string) => parse(text).problems.filter((p) => p.code === 'sheet.kind.near');
+  const doc = (system: string, ...lines: string[]) => sheetsDocument(system, [['### Ombra', '', ...lines].join('\n')]);
+
+  it('warns on the type field, and the fix moves the grade to its field (the spec example)', () => {
+    const text = doc('Kulthos', '- **Tipo:** Minaccia Leggendaria', '- **Natura:** antica');
+    const sheet = parse(text).model.sheets[0]!;
+    expect(sheet.kind).toBeNull();
+    expect(own(text)).toEqual([
+      'sheet.kind.near: "Minaccia Leggendaria" is not a sheet kind of Kulthos, but "Minaccia" is: sheet "Ombra" prints as text, with no threat box. Write only "Minaccia" in "Tipo", and the rest in other fields.',
+    ]);
+    const [problem] = near(text);
+    expect([problem!.severity, problem!.range]).toEqual(['warning', sheet.fields[0]!.range]);
+    expect(problem!.fixes?.map((f) => f.title)).toEqual(['Write "Tipo: Minaccia" and "Grado: Leggendaria"']);
+    const fixed = applyEdits(text, problem!.fixes![0]!.edits);
+    expect(fixed).toBe(doc('Kulthos', '- **Tipo:** Minaccia', '- **Grado:** Leggendaria', '- **Natura:** antica'));
+    expect(parse(fixed).model.sheets[0]!.kind).toMatchObject({ kind: 'Minaccia', missing: [] });
+    expect(own(fixed)).toEqual([]);
+  });
+
+  it('writes the names as the system does, and the item as the sheet does', () => {
+    const text = doc('Kulthos', '  * **Tipo**: minaccia  LEGGENDARIA  ', '  * **Natura:** antica');
+    const fixed = applyEdits(text, near(text)[0]!.fixes![0]!.edits);
+    expect(fixed).toContain('  * **Tipo**: Minaccia\n  * **Grado:** Leggendaria');
+    expect(parse(fixed).model.sheets[0]!.fields.map((f) => f.key)).toEqual(['Tipo', 'Grado', 'Natura']);
+    expect(own(fixed)).toEqual([]);
+  });
+
+  it.each([
+    ['more words than a fix can keep (the spec example)', 'Not the End', ['- **Tipo:** sfida avanzata'], 'Sfida'],
+    ['a comma after the kind (the spec example)', 'Not the End', ['- **Tipo:** sfida, con un obiettivo'], 'Sfida'],
+    ['a comma before the grade', 'Kulthos', ['- **Tipo:** Minaccia, Leggendaria'], 'Minaccia'],
+    ['a colon after the kind', 'Kulthos', ['- **Tipo:** Minaccia: Leggendaria'], 'Minaccia'],
+    ['a bracket after the grade', 'Kulthos', ['- **Tipo:** Minaccia Leggendaria (antica)'], 'Minaccia'],
+    ['a bracket right after the kind', 'Kulthos', ['- **Tipo:** Minaccia(Leggendaria)'], 'Minaccia'],
+    ['a nature after the grade', 'Kulthos', ['- **Tipo:** Minaccia Leggendaria, antica'], 'Minaccia'],
+    ['sub-bullets under the type', 'Kulthos', ['- **Tipo:** Minaccia Leggendaria', '  - antica'], 'Minaccia'],
+    ['the grade already written', 'Kulthos', ['- **Tipo:** Minaccia Leggendaria', '- **Grado:** Ordinaria'], 'Minaccia'],
+    ['the grade already there, empty', 'Kulthos', ['- **Tipo:** Minaccia Leggendaria', '- **Grado:**'], 'Minaccia'],
+  ])('offers no fix for %s', (_, system, lines, kind) => {
+    const text = doc(system, ...lines);
+    expect(parse(text).problems.filter((p) => p.code.startsWith('sheet.')).map((p) => p.code)).toEqual(['sheet.kind.near']);
+    const [problem] = near(text);
+    expect(problem!.message).toContain(`but "${kind}" is`);
+    expect(problem).not.toHaveProperty('fixes');
+  });
+
+  it('still names a threat nested in the sheet', () => {
+    const text = doc('Kulthos', '- **Tipo:** Minaccia Leggendaria', '', '#### Il cane', '', 'Un cane nero.');
+    expect(own(text).map((p) => p.split(':')[0])).toEqual(['sheet.kind.near', 'sheet.nested-threat']);
+  });
+
+  it('quotes the start of a long type only', () => {
+    const text = doc('Kulthos', `- **Tipo:** Minaccia ${'antica '.repeat(20)}`);
+    expect(near(text)[0]!.message).toMatch(/^"Minaccia antica [^"]{1,60}…" is not/);
+  });
+
+  it('names the longest kind that matches', () => {
+    const systems = defineSystems([
+      { id: 'prova', name: 'Prova', tables: [], kinds: [{ name: 'Mostro', fields: [] }, { name: 'Mostro grande', fields: [] }] },
+    ]);
+    const text = doc('Prova', '- **Tipo:** Mostro grande e grosso');
+    const { problems } = parseAdventure(text, { template: templates.avventura, systems });
+    expect(problems.find((p) => p.code === 'sheet.kind.near')!.message).toContain('but "Mostro grande" is');
+  });
+
+  it.each([
+    ['the kind alone in another case', 'Kulthos', ['- **Tipo:** MINACCIA', '- **Grado:** Ordinaria']],
+    ['a type that shares no first word', 'Kulthos', ['- **Tipo:** PNG alleato']],
+    ['a longer word that begins like a kind', 'Kulthos', ['- **Tipo:** Minacciata']],
+    ['a digit right after the kind', 'Kulthos', ['- **Tipo:** Minaccia2']],
+    ['no type', 'Kulthos', ['- **Natura:** Minaccia Leggendaria']],
+    ['an unknown system', 'Altro', ['- **Tipo:** Minaccia Leggendaria']],
+  ])('is silent for %s', (_, system, lines) => {
+    expect(near(doc(system, ...lines))).toEqual([]);
+  });
+
+  it('is silent with no system, and for a template without a type key', () => {
+    expect(near('## Schede\n\n### Ombra\n\n- **Tipo:** Minaccia Leggendaria\n')).toEqual([]);
+    const definition = JSON.parse(JSON.stringify(templates.avventura)) as AdventureTemplateInput;
+    definition.sheets.keys = [];
+    const { problems } = parseAdventure(doc('Kulthos', '- **Tipo:** Minaccia Leggendaria'), { template: defineTemplate(definition) });
+    expect(problems.map((p) => p.code)).not.toContain('sheet.kind.near');
+  });
+
+  it('reads the kind of a lower-case type (sfida) in Not the End', () => {
+    expect(parse(doc('Not the End', '- **Tipo:** sfida')).model.sheets[0]!.kind?.kind).toBe('Sfida');
   });
 });
 

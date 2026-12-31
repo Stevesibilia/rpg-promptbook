@@ -239,7 +239,12 @@ tracker and the NPC table SHALL be read from their sections by their columns.
 Under `## Schede`, each `### Name` SHALL be a sheet whose bullet items with
 bold keys are its fields. When the front matter names a game system and the
 sheet's `Tipo` names one of its sheet kinds, the sheet's fields SHALL be read
-by that kind's blocks; otherwise the sheet is plain text, with no problem. A
+by that kind's blocks; otherwise the sheet is plain text. A type that names
+no kind and begins with a kind's name followed by more words SHALL be a
+warning (`sheet.kind.near`) on the type field, naming the kind; it SHALL
+offer a fix only when the remaining words are one value of the kind's
+required choice, not yet written on the sheet. Any
+other type that names no kind SHALL be no problem. A
 boxes field counted from a table, when written, SHALL agree with the table,
 or a warning says how. Two sheets with the same name (the part before the
 comma) SHALL be an error. Other bold keys are free and SHALL be kept as the
@@ -274,6 +279,24 @@ custode`
 
 - **WHEN** a Kulthos adventure has a sheet with `Tipo: PNG alleato`
 - **THEN** it is plain text, with no problem and no threat box
+
+#### Scenario: A kind with its grade in the type
+
+- **WHEN** a Kulthos adventure has a sheet with `Tipo: Minaccia Leggendaria`
+  and no `Grado`
+- **THEN** a warning with code `sheet.kind.near` names «Minaccia», and its fix
+  writes `Tipo: Minaccia` and adds `Grado: Leggendaria`
+
+#### Scenario: More words than a fix can keep
+
+- **WHEN** a Not the End adventure has a sheet with `Tipo: sfida avanzata`
+- **THEN** a warning with code `sheet.kind.near` names «Sfida», with no fix
+
+#### Scenario: A comma after the kind
+
+- **WHEN** a Not the End adventure has a sheet with `Tipo: sfida, con un
+obiettivo`
+- **THEN** a warning with code `sheet.kind.near` names «Sfida», with no fix
 
 ### Requirement: References to sheets resolve
 
