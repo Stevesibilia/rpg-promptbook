@@ -55,33 +55,33 @@ Chi ha firmato per le case nuove non vuole storie: un rinvio significa un altro 
 
 ## PNG: moventi e scopi
 
-| PNG | Vuole | Teme | Che cosa farà |
-| --- | --- | --- | --- |
-| Ettore Brusa, direttore dei lavori | chiudere sabato e avere la promozione | che la relazione arrivi a Milano | dice che Calvi è partito; venerdì brucia la copia |
-| Nives Dal Pont | sapere dov'è Calvi, e non lasciare la casa | che il paese la creda complice della Società | tiene nascosto il quaderno finché non si fida |
-| Berto Zanin, cavatore | fermare la diga con le sue mani | che si sappia che ha visto Calvi salire e non ha detto niente | ruba la dinamite, venerdì notte mina la paratoia |
-| Don Aldo, parroco | portare via i morti prima dell'acqua | di tradire una confessione | scava, tace e manda gli eroi «a guardare in alto» |
-| Maresciallo Sartori | quattro giorni senza disordini | un morto, di qualunque parte | crede a Brusa finché non vede una prova |
+| PNG                                | Vuole                                      | Teme                                                          | Che cosa farà                                     |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------- |
+| Ettore Brusa, direttore dei lavori | chiudere sabato e avere la promozione      | che la relazione arrivi a Milano                              | dice che Calvi è partito; venerdì brucia la copia |
+| Nives Dal Pont                     | sapere dov'è Calvi, e non lasciare la casa | che il paese la creda complice della Società                  | tiene nascosto il quaderno finché non si fida     |
+| Berto Zanin, cavatore              | fermare la diga con le sue mani            | che si sappia che ha visto Calvi salire e non ha detto niente | ruba la dinamite, venerdì notte mina la paratoia  |
+| Don Aldo, parroco                  | portare via i morti prima dell'acqua       | di tradire una confessione                                    | scava, tace e manda gli eroi «a guardare in alto» |
+| Maresciallo Sartori                | quattro giorni senza disordini             | un morto, di qualunque parte                                  | crede a Brusa finché non vede una prova           |
 
 ## Se nessuno interviene
 
-| Quando | Che cosa accade | Che cosa si nota |
-| --- | --- | --- |
-| Giovedì mattina | la Società ritira la valigia di Calvi | un camioncino davanti alla casa di Nives |
-| Giovedì sera | Berto porta via due casse dalla polveriera | il lucchetto della cava è nuovo |
-| Venerdì | si riesumano i morti; Brusa brucia la relazione | fumo dal camino dell'ufficio, in una giornata tiepida |
-| Venerdì notte | Berto mina la paratoia di sinistra | una barca senza lume sotto la diga |
-| Sabato all'alba | le paratoie si chiudono; la carica scoppia e uccide un operaio | la sirena, poi un colpo sordo |
-| Sabato sera | l'acqua arriva alla cava; Calvi muore | nessuno lo vede |
+| Quando          | Che cosa accade                                                | Che cosa si nota                                      |
+| --------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+| Giovedì mattina | la Società ritira la valigia di Calvi                          | un camioncino davanti alla casa di Nives              |
+| Giovedì sera    | Berto porta via due casse dalla polveriera                     | il lucchetto della cava è nuovo                       |
+| Venerdì         | si riesumano i morti; Brusa brucia la relazione                | fumo dal camino dell'ufficio, in una giornata tiepida |
+| Venerdì notte   | Berto mina la paratoia di sinistra                             | una barca senza lume sotto la diga                    |
+| Sabato all'alba | le paratoie si chiudono; la carica scoppia e uccide un operaio | la sirena, poi un colpo sordo                         |
+| Sabato sera     | l'acqua arriva alla cava; Calvi muore                          | nessuno lo vede                                       |
 
 ## Rivelazioni e colpi di scena
 
-| # | Rivelazione | Strade per arrivarci |
-| --- | --- | --- |
-| R1 | Calvi non ha mai lasciato la valle | gli occhiali e il quaderno da Nives (L2); il capostazione non ha venduto biglietti (L1); la valigia è ancora in ufficio (L3) |
-| R2 | Il versante è instabile, e Brusa lo sa | il quaderno di Calvi (L2); la copia della relazione (L3, S1); le crepe sopra la cava (L5) |
-| R3 | Calvi è nella galleria della cava, vivo | Berto lo ha visto salire (S3); don Aldo manda «in alto» (L4); la lampada accesa nella galleria (L5) |
-| R4 | Berto ha la dinamite e un piano | il lucchetto nuovo (L5); le voci all'osteria (L1); la barca sotto la diga, venerdì notte (L3) |
+| #   | Rivelazione                             | Strade per arrivarci                                                                                                         |
+| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Calvi non ha mai lasciato la valle      | gli occhiali e il quaderno da Nives (L2); il capostazione non ha venduto biglietti (L1); la valigia è ancora in ufficio (L3) |
+| R2  | Il versante è instabile, e Brusa lo sa  | il quaderno di Calvi (L2); la copia della relazione (L3, S1); le crepe sopra la cava (L5)                                    |
+| R3  | Calvi è nella galleria della cava, vivo | Berto lo ha visto salire (S3); don Aldo manda «in alto» (L4); la lampada accesa nella galleria (L5)                          |
+| R4  | Berto ha la dinamite e un piano         | il lucchetto nuovo (L5); le voci all'osteria (L1); la barca sotto la diga, venerdì notte (L3)                                |
 
 ## Punti di partenza
 
@@ -91,12 +91,12 @@ Chi ha firmato per le case nuove non vuole storie: un rinvio significa un altro 
 
 Voci in paese, da distribuire a piacere:
 
-| Voce | Quanto è vera |
-| --- | --- |
-| «Il geologo è scappato con i soldi delle paghe» | falsa: la mette in giro Brusa |
-| «L'hanno visto salire verso la cava con la macchina fotografica» | vera |
-| «La montagna si è mossa già nel '34» | vera: lo ricordano i vecchi cavatori |
-| «Don Aldo sa qualcosa e non parla» | vera a metà: sa chi ha visto, non dove |
+| Voce                                                             | Quanto è vera                          |
+| ---------------------------------------------------------------- | -------------------------------------- |
+| «Il geologo è scappato con i soldi delle paghe»                  | falsa: la mette in giro Brusa          |
+| «L'hanno visto salire verso la cava con la macchina fotografica» | vera                                   |
+| «La montagna si è mossa già nel '34»                             | vera: lo ricordano i vecchi cavatori   |
+| «Don Aldo sa qualcosa e non parla»                               | vera a metà: sa chi ha visto, non dove |
 
 ## Luoghi
 
@@ -232,6 +232,7 @@ Voci in paese, da distribuire a piacere:
 Brusa non è un assassino e non sa dov'è Calvi: crede davvero che sia partito offeso, e la valigia gli sembra una seccatura. Ha letto la relazione due volte. Si è convinto che un anno di ritardo costi più di un rischio «teorico», e che un geologo giovane esageri. Messo davanti a Calvi vivo, cede; messo davanti a una minaccia, chiama i carabinieri.
 
 > [!riquadro|laterale] Obiettivi
+>
 > - Sapere dov'è la relazione: profondità bassa (2 successi).
 > - Convincerlo a rinviare l'invaso: profondità alta (7 successi), media (5) con Calvi presente.
 
@@ -261,6 +262,7 @@ Brusa non è un assassino e non sa dov'è Calvi: crede davvero che sia partito o
 Calvi è lucido e sa quanto tempo ha. Attraverso le pietre può dire dove sono le fotografie delle crepe (nella macchina, con lui) e che cosa c'è scritto nella relazione. Se gli eroi arrivano sabato dopo l'alba, la galleria ha un palmo d'acqua e ogni difficoltà sale di 1.
 
 > [!riquadro|laterale] Conseguenze
+>
 > - **Calvi vivo:** può testimoniare, e Brusa cede.
 > - **Solo le fotografie:** servono a Milano, non sabato.
 > - **Niente:** resta il quaderno di Nives.
@@ -292,6 +294,7 @@ Berto ha visto Calvi salire alla cava martedì notte, ha sentito la frana ed è 
 
 > [!riquadro|laterale] Informazioni
 > Se si fida, Berto dice:
+>
 > - dove ha visto entrare Calvi;
 > - che nella cava ci sono i puntelli;
 > - che la montagna «ha fatto lo stesso rumore» nel 1934.
