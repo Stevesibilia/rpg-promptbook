@@ -69,6 +69,11 @@ describe('built-in systems', () => {
     expect(defineSystems(copy())).toEqual(builtinSystems);
   });
 
+  it('names a token mark for Not the End alone', () => {
+    expect(builtinSystems.filter((s) => s.tokenMark !== undefined).map((s) => [s.name, s.tokenMark])).toEqual([['Not the End', 'b']]);
+    expect(findSystem(builtinSystems, 'Kulthos')!.tokenMark).toBeUndefined();
+  });
+
   it('gives Historia the D&D 5e sheet under its own name and id', () => {
     const dnd = builtinSystems.find((s) => s.id === 'dnd5e')!;
     const historia = builtinSystems.find((s) => s.id === 'historia')!;
@@ -232,5 +237,13 @@ describe('defineSystems', () => {
       '[0].kinds[0].fields[10].show',
       '[0].kinds[0].fields[10].count.n',
     ]);
+  });
+});
+
+describe('the token mark', () => {
+  it('is optional, trimmed and never empty', () => {
+    expect(defineSystems([kulthos()])[0]!.tokenMark).toBeUndefined();
+    expect(defineSystems([{ ...kulthos(), tokenMark: ' g ' }])[0]!.tokenMark).toBe('g');
+    expect(broken((s) => (s.tokenMark = ' '))).toEqual(['[0].tokenMark: expected a non-empty label']);
   });
 });

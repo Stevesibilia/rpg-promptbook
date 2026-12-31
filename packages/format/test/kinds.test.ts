@@ -220,6 +220,45 @@ describe('field blocks', () => {
     });
   });
 
+  // The words of the manual and of the published adventures, by gender.
+  const difficulty: [string, number | null][] = [
+    ['facilissimo', 1],
+    ['facilissima', 1],
+    ['facile', 2],
+    ['normale', 3],
+    ['media', 3],
+    ['difficile', 4],
+    ['difficilissimo', 5],
+    ['difficilissima', 5],
+    ['quasi impossibile', 6],
+    ['impossibile', null],
+  ];
+  const danger: [string, number | null][] = [
+    ['per niente', null],
+    ['poco', 4],
+    ['abbastanza', 3],
+    ['molto', 2],
+    ['moltissimo', 1],
+    ['estremamente', 1],
+  ];
+  it.each(difficulty)('reads the Not the End difficulty «%s»', (word, tokens) => {
+    const sheet = sheetOf('Not the End', ['- **Prove:**', `  - Convincerlo: ${word} · moltissimo pericoloso`], 'Sfida');
+    expect(value(sheet, 'Prove')).toEqual({
+      block: 'rows',
+      rows: [{ cells: [{ text: 'Convincerlo', tokens: null }, { text: word, tokens }, { text: 'moltissimo pericoloso', tokens: 1 }] }],
+    });
+  });
+
+  it.each(danger)('reads the Not the End danger «%s», masculine and feminine', (word, tokens) => {
+    const sheet = sheetOf('Not the End', ['- **Prove:**', `  - Uno: Normale · ${word} pericoloso`, `  - Due: media · ${word} pericolosa`], 'Sfida');
+    expect(value(sheet, 'Prove')).toMatchObject({
+      rows: [
+        { cells: [{}, { tokens: 3 }, { text: `${word} pericoloso`, tokens }] },
+        { cells: [{}, { tokens: 3 }, { text: `${word} pericolosa`, tokens }] },
+      ],
+    });
+  });
+
   it('reads a rows field written on one line as one row', () => {
     const sheet = sheetOf('Coriolis', ['- **Attributi:** FOR 1', '- **Armi:** Pugno: 1 · 2 · corta'], 'PNG');
     expect(value(sheet, 'Armi')).toEqual({

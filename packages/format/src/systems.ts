@@ -90,6 +90,8 @@ export const systemSchema = z.object({
   // For storage in a later change; systems are found by name.
   id: z.string().regex(/^[a-z][a-z0-9-]*$/, 'expected a lower-case id'),
   name: label,
+  // The short text after a number of tokens in running text: «b» in «4 b».
+  tokenMark: label.optional(),
   kinds: z.array(kindSchema),
   tables: z.array(tableSchema),
 });

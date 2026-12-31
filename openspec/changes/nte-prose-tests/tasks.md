@@ -2,11 +2,11 @@
 
 ## 1. Format: the system
 
-- [ ] 1.1 `tokenMark` on a game system, optional, validated; Not the End
+- [x] 1.1 `tokenMark` on a game system, optional, validated; Not the End
       names «b».
-- [ ] 1.2 Not the End's tables accept the manual's words, masculine and
+- [x] 1.2 Not the End's tables accept the manual's words, masculine and
       feminine; the `Prove` rows read them.
-- [ ] 1.3 Tests: the mark, the words in a row, a system without a mark, the
+- [x] 1.3 Tests: the mark, the words in a row, a system without a mark, the
       validation of every built-in.
 
 ## 2. Format: the check
