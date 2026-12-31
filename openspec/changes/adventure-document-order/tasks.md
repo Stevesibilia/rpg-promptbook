@@ -25,5 +25,5 @@
 
 - [ ] 3.1 Layout checks and the review pane on a document in another order.
 - [ ] 3.2 Typecheck, format, layout, project, web and server tests; e2e.
-- [ ] 3.3 Prettier on the Markdown touched; `openspec validate
-  adventure-document-order --strict`.
+- [ ] 3.3 Prettier on the Markdown touched;
+      `openspec validate adventure-document-order --strict`.

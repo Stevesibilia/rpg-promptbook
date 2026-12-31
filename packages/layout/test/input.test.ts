@@ -728,6 +728,12 @@ describe('the order of the pieces', () => {
     expect(kinds(own)).toEqual(['opening', 'npcs', 'page + Voci', 'page', 'sheets', 'scenes']);
   });
 
+  it('gives no tab to a section after a preparation left out', () => {
+    const input = inOrder(['synopsis', 'scenes', '-before', 'Voci']);
+    expect(kinds(input)).toEqual(['opening', 'night', 'scenes', 'page + Voci']);
+    expect(input.tabs).toEqual(['Apertura', 'S1', 'S2']);
+  });
+
   it('keeps the opening first, and the night on an empty cover only when it follows it', () => {
     expect(kinds(inOrder(['npcs', 'synopsis', 'scenes']))).toEqual(['opening', 'page', 'npcs', 'scenes']);
     expect(inOrder(['overview', 'scenes']).pieces[1]!.part!.newPage).toBe(false);

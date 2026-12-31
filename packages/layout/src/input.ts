@@ -606,7 +606,6 @@ const SLOTS: Record<SectionRole, Slot> = {
 };
 // The slots in the order of the built-in template.
 const CLASSIC: readonly Slot[] = [...new Set(Object.values(SLOTS))];
-const isReference = (slot: Slot | undefined) => slot === 'clues' || slot === 'npcs' || slot === 'sheets' || slot === 'before';
 
 // The slots in document order, the opening first, each where the first of its
 // sections stands. The sections the template defines without a role go in the
@@ -664,6 +663,10 @@ function piecesOf(
     before: before !== null,
     appendix: false,
   };
+
+  // A preparation left out is no reference: what follows it needs no tab.
+  const isReference = (slot: Slot | undefined) =>
+    slot === 'clues' || slot === 'npcs' || slot === 'sheets' || (slot === 'before' && prints.before);
 
   // The slots with something to print; the references that follow each other
   // are one run (decision 4).
@@ -755,7 +758,7 @@ function piecesOf(
           own: slots.get(slot) ?? [],
         });
         fresh = true;
-      } else add({ kind: 'page', own: slots.get(slot) ?? [] });
+      }
     }
   };
 
