@@ -18,11 +18,11 @@
 
 ## 3. Layout: the token in running text
 
-- [ ] 3.1 Numbers of tokens print as number and drawn token, only when the
+- [x] 3.1 Numbers of tokens print as number and drawn token, only when the
       system has a mark.
-- [ ] 3.2 Tests on the printed PDF: the token in a place and in a challenge,
+- [x] 3.2 Tests on the printed PDF: the token in a place and in a challenge,
       the number and its token on one line, a code span as written.
-- [ ] 3.3 «L'Ancora di Sabaoth» keeps its bytes.
+- [x] 3.3 «L'Ancora di Sabaoth» keeps its bytes.
 
 ## 4. Finish
 

@@ -291,6 +291,17 @@
   set enum(indent: 0mm, body-indent: 2.5mm, spacing: 0.7em + 0.9mm)
   set strong(delta: 200)
 
+  // A token after its number, «4 b» in the source (input.ts writes TOKEN for
+  // the mark): a thin space and a dot as tall as an x, in the text's colour,
+  // on the number's line. Only for a system that names a token mark.
+  show "\u{E000}": it => if input.at("tokens", default: false) {
+    context {
+      let height = measure(text(top-edge: "x-height", bottom-edge: "baseline", "x")).height
+      sym.wj
+      box(inset: (left: 0.17em, right: 0.06em), circle(radius: height / 2, fill: text.fill))
+    }
+  } else { it }
+
   let footer-tail = (input.author, input.copyright, if input.licence != none { input.licence.short }).filter(v => v != none)
 
   set page(
