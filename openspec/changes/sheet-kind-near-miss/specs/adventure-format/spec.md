@@ -57,3 +57,9 @@ custode`
 
 - **WHEN** a Not the End adventure has a sheet with `Tipo: sfida avanzata`
 - **THEN** a warning with code `sheet.kind.near` names «Sfida», with no fix
+
+#### Scenario: A comma after the kind
+
+- **WHEN** a Not the End adventure has a sheet with `Tipo: sfida, con un
+obiettivo`
+- **THEN** a warning with code `sheet.kind.near` names «Sfida», with no fix
