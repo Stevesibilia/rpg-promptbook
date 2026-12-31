@@ -33,6 +33,12 @@
    order keep their bytes: the four recorded hashes do not change.
 8. **The review pane and the positions** follow the printed order by
    themselves, since they come from the PDF.
+9. **Tab and footer of the other pieces.** A piece with no mark of its own
+   (the night, the start, the rules, a reference that stands apart) keeps the
+   tab of the part it follows. A reference that stands apart puts its own
+   heading in the footer; the night, the start and the rules do so once a
+   scene or a reference has printed before them. In the classic order no page
+   gets a new mark.
 
 ## Risks
 

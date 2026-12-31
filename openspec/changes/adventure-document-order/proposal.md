@@ -19,8 +19,8 @@ the same.
 - The clues, the NPCs, the sheets and «Prima della sessione» are placed each
   on their own. When they stand one after the other, as in the classic
   template, they print together as today.
-- A section without a role prints right after the section before it, as
-  today; with the parts in document order, that is where it stands.
+- A section without a role prints at the end of the piece that holds the
+  section before it, as today.
 - The edge tabs follow the printed order.
 
 A document in the classic order prints the same PDF, byte for byte. A
