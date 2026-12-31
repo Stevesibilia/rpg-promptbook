@@ -79,6 +79,7 @@ export {
   type SystemDefinition,
   type SystemInput,
 } from './systems.js';
+export { replaceTokenCounts } from './tokens.js';
 export type {
   AdventureTemplate,
   AdventureTemplateInput,

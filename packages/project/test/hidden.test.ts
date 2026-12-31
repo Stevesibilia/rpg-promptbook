@@ -1,4 +1,4 @@
-import type { Point, Problem } from 'promptbook-format';
+import { parseAdventure, templates, type Point, type Problem } from 'promptbook-format';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
@@ -326,5 +326,19 @@ describe('two replicas', () => {
     const q = hideProblem(b, problem(TEXT, 'Uno', { code: 'x.y' }), TEXT, 'dismissed', null, NOW);
     sync(a, b);
     for (const doc of [a, b]) expect([...readHidden(doc).keys()]).toEqual([q.key]);
+  });
+});
+
+describe('a hidden warning on a number of tokens', () => {
+  it('stays hidden until its line changes', () => {
+    const text = '---\ntitolo: Prova\nsistema: Not the End\n---\n\n## Scene\n\n### S1. Il cancello\n\n**In gioco:** la porta è facile (3 b).\n';
+    const read = (t: string) => parseAdventure(t, { template: templates.avventura }).problems.filter((p) => p.code === 'system.tokens');
+    const doc = project({ document: text });
+    const [found] = read(text);
+    hideProblem(doc, found!, text, 'dismissed', null, NOW);
+    const kept = partitionProblems(read(text), text, readHidden(doc), NOW);
+    expect([kept.shown.length, kept.hidden.length]).toEqual([0, 1]);
+    const changed = text.replace('(3 b)', '(4 b)');
+    expect(partitionProblems(read(changed), changed, readHidden(doc), NOW).shown).toHaveLength(1);
   });
 });
