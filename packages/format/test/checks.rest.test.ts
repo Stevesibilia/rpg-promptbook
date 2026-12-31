@@ -39,6 +39,13 @@ const cases: Case[] = [
     at: 'sistema: Altro',
   },
   {
+    name: 'a type that begins with a kind (the spec example)',
+    code: 'sheet.kind.near',
+    doc: change('- **Tipo:** Minaccia\n- **Grado:** Straordinaria\n', '- **Tipo:** Minaccia Leggendaria\n'),
+    severity: 'warning',
+    at: '- **Tipo:** Minaccia Leggendaria',
+  },
+  {
     name: 'a required field missing (the spec example)',
     code: 'sheet.field.required',
     doc: change('- **Grado:** Straordinaria\n', ''),
