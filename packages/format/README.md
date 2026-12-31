@@ -76,6 +76,7 @@ Italian labels quoted. `fixes` are text edits.
 | `ref.threat.outside`      | warning          | A sheet with a kind cited in a scene but not under «Chi c'è», so it gets no threat box.                    |
 | `system.unknown`          | warning          | The front matter names a game system that does not exist; its sheets are plain text.                       |
 | `sheet.kind.near`         | warning          | A `Tipo` that begins with a kind's name and has more words; the sheet is plain text.                       |
+| `system.tokens`           | warning          | A word of the system's tables with another number of tokens after it, «difficile (3 b)» (Not the End).     |
 | `sheet.field.required`    | warning          | A sheet of a kind lacks a required field of the kind; it gets no threat box.                               |
 | `sheet.value.invalid`     | warning          | A field its block cannot read (a choice outside its table, boxes with no number…); it prints as written.   |
 | `sheet.grade.counts`      | warning          | Boxes counted from a table (Kulthos's `Ferite`, `Afflizioni`) written with another count.                  |

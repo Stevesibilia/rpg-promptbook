@@ -3,8 +3,11 @@
 // stays declarative; every decision about what goes where is made here.
 
 import {
+  builtinSystems,
   columnOf,
+  findSystem,
   nightPartOf,
+  replaceTokenCounts,
   SCENE_PARTS,
   sectionPdf,
   type AdventureTemplate,
@@ -21,6 +24,7 @@ import {
   type SectionRole,
   type Sheet,
   type SheetKindField,
+  type SystemDefinition,
 } from 'promptbook-format';
 import { tabOf } from './campaign.js';
 import { licenceShort, licenceUrl } from './licence.js';
@@ -173,6 +177,9 @@ export interface LayoutOwnSection extends LayoutPart {
 
 export interface LayoutInput {
   options: LayoutOptions;
+  // Set when the document's game system names a token mark: the numbers of
+  // tokens in the texts end with TOKEN, which the template draws.
+  tokens?: true;
   title: string;
   subtitle: string | null;
   author: string | null;
@@ -611,16 +618,74 @@ function ownSections(template: AdventureTemplate, model: Model): Record<OwnSlot,
   return own;
 }
 
+// A private-use character, where the template draws a token. As text it leaves
+// the Markdown around it, and what the template reads in it, as they were.
+const TOKEN = '\u{E000}';
+
+// The input with a token in place of the mark after every number of tokens in
+// running text, «difficile (4 b)». Titles, subtitles and keys stay as written,
+// and so does the cover's front matter.
+function withTokens(input: LayoutInput, mark: string): LayoutInput {
+  const draw = (markdown: string) => replaceTokenCounts(markdown, mark, (count) => count + TOKEN);
+  const row = (r: LayoutThreatRow): LayoutThreatRow => {
+    switch (r.block) {
+      case 'text':
+      case 'number':
+        return { ...r, text: draw(r.text) };
+      case 'stats':
+        return { ...r, stats: r.stats.map((s) => ({ ...s, value: s.value === null ? null : draw(s.value) })) };
+      case 'clocks':
+        return r.fixed ? r : { ...r, clocks: r.clocks.map((c) => ({ ...c, label: draw(c.label) })) };
+      case 'list':
+        return r.style === 'paras'
+          ? { ...r, names: r.names === null ? null : draw(r.names), items: r.items.map((i) => ({ ...i, text: draw(i.text) })) }
+          : { ...r, items: r.items.map(draw) };
+      case 'rows':
+        return { ...r, rows: r.rows.map((cells) => cells.map((c) => ({ ...c, text: draw(c.text) }))) };
+      case 'boxes':
+      case 'lines':
+        return r;
+    }
+  };
+  // Every block of a part, wherever the part keeps it.
+  const blocks = <T>(value: T): T => {
+    if (Array.isArray(value)) return value.map(blocks) as T;
+    if (value === null || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, key === 'markdown' ? draw(item as string) : blocks(item)]),
+    ) as T;
+  };
+  return {
+    ...input,
+    tokens: true,
+    own: blocks(input.own),
+    cover: { ...input.cover, synopsis: blocks(input.cover.synopsis), backstory: blocks(input.cover.backstory) },
+    night: blocks(input.night),
+    start: blocks(input.start),
+    rules: blocks(input.rules),
+    scenes: input.scenes.map((s) => ({
+      ...blocks(s),
+      threats: s.threats.map((t) => ({ ...t, quotes: t.quotes.map(draw), rows: t.rows.map(row) })),
+    })),
+    references: {
+      ...blocks(input.references),
+      sheets: input.references.sheets.map((s) => ({ ...blocks(s), trackers: s.trackers.map(row) })),
+    },
+  };
+}
+
 // The template is the one the model was parsed with: sections and fields are
-// found by their role, never by their label.
+// found by their role, never by their label. The systems are those too, the
+// built-ins when not given.
 export function toLayoutInput(
   model: Model,
   options: LayoutOptions,
   project: LayoutProject,
   template: AdventureTemplate,
+  systems: readonly SystemDefinition[] = builtinSystems,
 ): LayoutInput {
   const values = model.meta.values;
-  const metaValue = (name: 'title' | 'subtitle') => {
+  const metaValue = (name: 'title' | 'subtitle' | 'system') => {
     const key = template.meta.find((m) => m.role === name)?.key;
     return key === undefined ? undefined : values[key];
   };
@@ -768,7 +833,7 @@ export function toLayoutInput(
     references.before !== null ||
     own.references.length > 0;
 
-  return {
+  const input: LayoutInput = {
     // The adventure's layout template, whatever the options say.
     options: { ...options, template: 'avventura@1' },
     title: text(metaValue('title')) ?? project.title,
@@ -807,6 +872,8 @@ export function toLayoutInput(
     scenes: scenes.map((s) => scene(template, model, s, sheetsPrint)),
     references: { ...references, print: referencesPrint },
   };
+  const mark = findSystem(systems, metaValue('system'))?.tokenMark;
+  return mark === undefined ? input : withTokens(input, mark);
 }
 
 // YAML reads `linguetta: 1890` as a number and `linguetta: true` as a boolean:

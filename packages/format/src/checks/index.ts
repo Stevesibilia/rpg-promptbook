@@ -13,6 +13,7 @@ import { checkSections } from './sections.js';
 import { checkSheets } from './sheets.js';
 import { checkStyle } from './style.js';
 import { checkSystem } from './system.js';
+import { checkTokens } from './tokens.js';
 
 export interface CheckInput {
   model: Model;
@@ -33,6 +34,7 @@ export const checks: Check[] = [
   checkCallouts,
   checkReferences,
   checkSystem,
+  checkTokens,
   checkSheets,
   checkClues,
   checkAppendix,

@@ -18,3 +18,6 @@ written: do not format them.
   (campaign-pdf design decision 15): front matter, text before the first
   section, fronts with ID headings and task-list clocks, a six-column table,
   a quote, a callout, a section «Campagna» v2 does not list and the appendix.
+- `l-acqua-sale.md`: an invented Not the End adventure whose tests are written
+  in sentences, «è difficile (4 b)», copied unchanged from
+  `docs/mockups/open-shapes-sample.md`.
