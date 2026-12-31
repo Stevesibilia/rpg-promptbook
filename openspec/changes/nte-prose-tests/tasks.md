@@ -26,6 +26,6 @@
 
 ## 4. Finish
 
-- [ ] 4.1 Typecheck, format, layout, web and server tests; e2e.
-- [ ] 4.2 Prettier on the Markdown touched; `openspec validate
-  nte-prose-tests --strict`.
+- [x] 4.1 Typecheck, format, layout, web and server tests; e2e.
+- [x] 4.2 Prettier on the Markdown touched; `openspec validate
+nte-prose-tests --strict`.
