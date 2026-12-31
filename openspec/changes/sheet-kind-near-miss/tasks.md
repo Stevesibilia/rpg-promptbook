@@ -6,8 +6,8 @@
       another case (no warning, the kind reads); `PNG alleato` (no warning); no
       system, an unknown system and a template without a type key (no
       warning); the fix applied gives a sheet with its kind and no warning.
-- [ ] 1.3 «L'Ancora di Sabaoth» and the other fixtures: say in the hand-back
+- [x] 1.3 «L'Ancora di Sabaoth» and the other fixtures: say in the hand-back
       which get the new warning, and change no fixture's text to silence it.
-- [ ] 1.4 Typecheck, format, project, web and server tests; e2e.
-- [ ] 1.5 Prettier on the Markdown touched; `openspec validate
-  sheet-kind-near-miss --strict`.
+- [x] 1.4 Typecheck, format, project, web and server tests; e2e.
+- [x] 1.5 Prettier on the Markdown touched;
+      `openspec validate sheet-kind-near-miss --strict`.
