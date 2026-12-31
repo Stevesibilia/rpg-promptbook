@@ -9,7 +9,7 @@ by that kind's blocks; otherwise the sheet is plain text. A type that names
 no kind and begins with a kind's name followed by more words SHALL be a
 warning (`sheet.kind.near`) on the type field, naming the kind; it SHALL
 offer a fix only when the remaining words are one value of the kind's
-required choice, not yet written on the sheet, or when nothing remains. Any
+required choice, not yet written on the sheet. Any
 other type that names no kind SHALL be no problem. A
 boxes field counted from a table, when written, SHALL agree with the table,
 or a warning says how. Two sheets with the same name (the part before the

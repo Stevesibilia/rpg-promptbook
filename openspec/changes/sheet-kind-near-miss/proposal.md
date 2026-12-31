@@ -14,9 +14,9 @@ agreed to a warning with a quick fix on 2026-12-31).
 
 - A new warning, `sheet.kind.near`, on the sheet's type field: the value does
   not name a kind of the system, but its first words do.
-- The warning carries a quick fix when nothing would be lost: the type
-  becomes the kind's name, and the words that name a value of the kind's
-  required choice (Kulthos's «Leggendaria») go to that field.
+- The warning carries a quick fix when nothing would be lost: the words after
+  the kind's name are one value of the kind's required choice (Kulthos's
+  «Leggendaria»), which goes to that field.
 - A type that shares no first word with a kind (`PNG alleato`) stays silent,
   as today.
 

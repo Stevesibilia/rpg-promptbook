@@ -14,13 +14,14 @@
    and says that the sheet prints as text with no threat box. It sits on the
    type field.
 4. **The quick fix** is offered only when it loses no text. The rest of the
-   value, after the kind's name, must be empty after trimming, or be exactly
-   one value of the table of a required choice field of that kind, and the
-   sheet must not already write that field. The fix replaces the type's value
-   with the kind's name as the system writes it, and in the second case adds
-   the choice field as the next item (`- **Grado:** Leggendaria`), with the
-   value as the table writes it. When more text follows (a bracket, a note),
-   there is no fix: the message says what to write.
+   value, after the kind's name, must be exactly one value of the table of a
+   required choice field of that kind, and the sheet must not already write
+   that field. The fix replaces the type's value with the kind's name as the
+   system writes it and adds the choice field as the next item
+   (`- **Grado:** Leggendaria`), with the value as the table writes it. When
+   more text follows (a bracket, a note), there is no fix: the message says
+   what to write. A kind's name alone is not a near miss: it reads as the
+   kind.
 5. **One `sheet.kind.near` per sheet.** The checks that need a kind do not run
    on a near miss, since the sheet has none. `sheet.nested-threat` still runs,
    and treats the keys of the nearly named kind as the sheet's own, so a
