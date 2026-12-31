@@ -11,9 +11,9 @@
 
 ## 2. Format: the check
 
-- [ ] 2.1 Check `system.tokens`, registered with the others, a warning on the
+- [x] 2.1 Check `system.tokens`, registered with the others, a warning on the
       bracket's range.
-- [ ] 2.2 Tests: every scenario of the `adventure-format` delta, plus a
+- [x] 2.2 Tests: every scenario of the `adventure-format` delta, plus a
       callout, a sheet field, a code span, the appendix, and a hidden problem.
 
 ## 3. Layout: the token in running text
@@ -28,4 +28,4 @@
 
 - [ ] 4.1 Typecheck, format, layout, web and server tests; e2e.
 - [ ] 4.2 Prettier on the Markdown touched; `openspec validate
-    nte-prose-tests --strict`.
+  nte-prose-tests --strict`.
