@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open shapes mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;600&family=IM+Fell+English:ital@0;1&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* Mockup only (issue #82). Tokens copied from campaign-pdf.html; the PDF
+   pages follow packages/layout/typst/avventura.typ (colours, fonts, the
+   58 mm side column). Sample text: open-shapes-sample.md, invented. */
+:root {
+  --bg: #131917; --surface: #1a221f; --surface-2: #202a26; --hover: #232d29;
+  --border: #33403a; --text: #e7ece9; --muted: #97a49d; --faint: #6b7972;
+  --primary: #1fb98a; --amber: #f5a623; --info: #6aa8ff; --note: #c08cff;
+  --radius: 6px;
+  --font: 'Barlow', system-ui, sans-serif;
+  --display: 'Barlow Condensed', 'Barlow', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root { --bg: #eef1ef; --surface: #fff; --surface-2: #f6f8f7; --hover: #eaefec;
+    --border: #d3dbd7; --text: #17201c; --muted: #5b6862; --faint: #8b9690;
+    --primary: #0f8f69; --amber: #b9740a; --info: #2f6fd1; --note: #7a3fc4; color-scheme: light; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+code { font: .9em var(--mono); }
+
+.mock { position: sticky; top: 0; z-index: 10; min-height: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 10px; font-size: 12px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--note) 10%, var(--bg)) 0 8px, var(--bg) 8px 16px);
+  border-bottom: 1px dashed var(--note); color: var(--muted); }
+.mock .lab { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--note); margin-right: 8px; }
+.mock button { padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; }
+.mock button:hover { border-color: var(--border); color: var(--text); }
+.mock button[aria-pressed="true"] { border-color: var(--note); color: var(--note); background: var(--surface); }
+.mock .sep { width: 1px; height: 16px; background: var(--border); margin: 0 6px; }
+
+main { max-width: 1280px; margin: 0 auto; padding: 20px; }
+.view { display: none; }
+.view.on { display: block; }
+h1 { font: 700 24px var(--display); margin: 0 0 4px; }
+h2 { font: 700 17px var(--display); letter-spacing: .02em; margin: 26px 0 8px; }
+.lead { color: var(--muted); max-width: 70ch; margin: 0 0 16px; }
+
+/* Shape view */
+.shape { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
+.outline { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 0; position: sticky; top: 50px; }
+.outline .cap { font: 600 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding: 4px 12px 6px; }
+.outline ul { list-style: none; margin: 0; padding: 0; }
+.outline li { padding: 3px 12px; display: flex; gap: 8px; align-items: baseline; }
+.outline li.sub { padding-left: 26px; color: var(--muted); font-size: 13px; }
+.outline li .id { font: 500 11px var(--mono); color: var(--primary); width: 20px; flex: none; }
+.outline li .opt { margin-left: auto; font-size: 11px; color: var(--faint); }
+.outline li.new { box-shadow: inset 2px 0 0 var(--amber); }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.tbl th { text-align: left; font: 600 11px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.tbl td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td:first-child { font-weight: 600; white-space: nowrap; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.pill.e { border-color: var(--info); color: var(--info); }
+.pill.o { border-color: var(--primary); color: var(--primary); }
+.pill.n { border-color: var(--amber); color: var(--amber); }
+.wrap { overflow-x: auto; }
+
+/* PDF view */
+.pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 20px; }
+figure { margin: 0; }
+figcaption { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+figcaption b { color: var(--text); font-weight: 600; }
+.sheet { container-type: inline-size; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.pg { --mm: calc(100cqw / 210); --pt: calc(100cqw / 595.28);
+  --ink: #1c1a17; --accent: #7b2d26; --paper-tint: #f1ede4; --grey: #4a463f; --rule: #8a857c; --tab-tint: #ebe6dc;
+  position: relative; width: 100%; aspect-ratio: 210 / 297; overflow: hidden; background: #fff; color: var(--ink);
+  padding: calc(12 * var(--mm)) calc(15 * var(--mm)) calc(14 * var(--mm)) calc(14 * var(--mm));
+  font: calc(9.5 * var(--pt)) / 1.36 'Spectral', Georgia, serif; }
+.pg p { margin: 0 0 calc(2.4 * var(--mm)); }
+.pg b { font-weight: 600; }
+.pg .lab, .pg .foot, .pg .tab, .pg .boxt { font-family: 'IBM Plex Sans Condensed', sans-serif; }
+.pg .lab { font-weight: 600; font-size: calc(8.5 * var(--pt)); letter-spacing: .08em; color: var(--accent); text-transform: uppercase; }
+.pg .lab.blk { display: block; margin-bottom: calc(1 * var(--mm)); }
+.pg .sec { font: calc(18 * var(--pt)) / 1.15 'IM Fell English', serif; color: var(--accent); border-bottom: calc(.3 * var(--mm)) solid var(--rule); padding-bottom: calc(.9 * var(--mm)); margin: 0 0 calc(2.5 * var(--mm)); }
+.pg h4 { font: 600 calc(10.5 * var(--pt)) 'Spectral', serif; margin: calc(3 * var(--mm)) 0 calc(1.2 * var(--mm)); }
+.pg .sh { display: grid; grid-template-columns: auto 1fr auto; column-gap: calc(4 * var(--mm)); align-items: end; border-bottom: calc(.6 * var(--mm)) solid var(--ink); padding-bottom: calc(2.5 * var(--mm)); margin: 0 0 calc(3 * var(--mm)); }
+.pg .sh .id { font: calc(36 * var(--pt)) / .74 'IM Fell English', serif; color: var(--accent); }
+.pg .sh .nm { font: calc(22 * var(--pt)) / .9 'IM Fell English', serif; }
+.pg .sh .kind { font: 600 calc(8.5 * var(--pt)) 'IBM Plex Sans Condensed', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--grey); }
+.pg ul { list-style: none; margin: 0 0 calc(2.4 * var(--mm)); padding: 0; }
+.pg li { position: relative; padding-left: calc(3.8 * var(--mm)); margin-bottom: calc(.9 * var(--mm)); }
+.pg ul > li::before { content: '•'; position: absolute; left: 0; }
+.pg .qt { background: var(--paper-tint); padding: calc(3.5 * var(--mm)) calc(4.5 * var(--mm)) calc(2.5 * var(--mm)); margin-bottom: calc(3.5 * var(--mm)); font-style: italic; font-size: calc(10.3 * var(--pt)); line-height: 1.42; }
+.pg .qt .lab { font-style: normal; display: block; margin-bottom: calc(1 * var(--mm)); }
+.pg .cols { display: grid; grid-template-columns: 1fr calc(58 * var(--mm)); column-gap: calc(6 * var(--mm)); }
+.pg .box { border: calc(.3 * var(--mm)) solid var(--rule); border-top: calc(.8 * var(--mm)) solid var(--accent); padding: calc(2.2 * var(--mm)) calc(2.6 * var(--mm)) calc(.6 * var(--mm)); margin-bottom: calc(3 * var(--mm)); font-size: calc(8.8 * var(--pt)); line-height: 1.32; }
+.pg .boxt { font-weight: 600; font-size: calc(8.5 * var(--pt)); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: calc(1.2 * var(--mm)); }
+.pg .tabs-r { position: absolute; right: 0; top: calc(20 * var(--mm)); display: flex; flex-direction: column; gap: calc(1 * var(--mm)); }
+.pg .tab { width: calc(10 * var(--mm)); height: calc(13 * var(--mm)); display: grid; place-items: center; background: var(--tab-tint); color: var(--grey); font-weight: 600; font-size: calc(8.5 * var(--pt)); }
+.pg .tab.on { background: var(--accent); color: #fff; }
+.pg .tab.gap { margin-top: calc(3 * var(--mm)); }
+.pg .foot { position: absolute; left: calc(14 * var(--mm)); right: calc(15 * var(--mm)); bottom: calc(7 * var(--mm)); display: flex; justify-content: space-between; color: var(--grey); font-size: calc(8.5 * var(--pt)); }
+/* Tokens: two ways to print «(4 b)» */
+.tk .dots { display: none; }
+.tk .glyph::after { content: ''; display: inline-block; width: .62em; height: .62em; border-radius: 50%; background: var(--ink); margin-left: .12em; vertical-align: -.02em; }
+body.dots .tk .par { display: none; }
+body.dots .tk .dots { display: inline; letter-spacing: .06em; font-size: .8em; vertical-align: .08em; margin-left: .2em; }
+.mark { position: absolute; width: calc(5 * var(--mm)); height: calc(5 * var(--mm)); border-radius: 50%; background: #c08cff; color: #1a1026; font: 700 calc(8 * var(--pt)) 'Barlow', sans-serif; display: grid; place-items: center; transform: translate(-130%, 0); }
+body.nomarks .mark { display: none; }
+
+.anno { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; margin-top: 20px; }
+.anno ol { margin: 0; padding-left: 22px; }
+.anno li { margin: 5px 0; color: var(--muted); max-width: 90ch; }
+.anno li b { color: var(--text); font-weight: 600; }
+
+/* Source view */
+.src2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+pre .k { color: var(--primary); }
+pre .c { color: var(--amber); }
+pre .h { color: var(--info); font-weight: 500; }
+@media (max-width: 860px) { .shape, .src2 { grid-template-columns: 1fr; } .outline { position: static; } }
+</style>
+</head>
+<body>
+<div class="mock" role="toolbar" aria-label="Mockup controls">
+  <span class="lab">Mockup #82</span>
+  <button data-view="shape" aria-pressed="true">1 · Document shape</button>
+  <button data-view="pdf" aria-pressed="false">2 · PDF pages</button>
+  <button data-view="source" aria-pressed="false">3 · What you write</button>
+  <span class="sep"></span>
+  <button id="t-dots" aria-pressed="false">Tokens as dots</button>
+  <button id="t-marks" aria-pressed="true">Notes</button>
+</div>
+
+<main>
+
+<!-- ============================ 1. SHAPE ============================ -->
+<section class="view on" id="v-shape">
+  <h1>Open-world Not the End document</h1>
+  <p class="lead">The order follows an Echoes investigation. Three parts are yours and have no Echoes counterpart. Amber marks what Promptbook cannot do today. The «a braccio» profile is the same list cut to the parts marked ◆.</p>
+  <div class="shape">
+    <nav class="outline" aria-label="Outline as the app shows it">
+      <div class="cap">Outline</div>
+      <ul>
+        <li>Voce d'apertura <span class="opt">optional</span></li>
+        <li>Dettagli dell'indagine</li>
+        <li>Contesto</li>
+        <li>PNG: moventi e scopi</li>
+        <li>Se nessuno interviene</li>
+        <li>Rivelazioni e colpi di scena</li>
+        <li>Punti di partenza</li>
+        <li>Luoghi</li>
+        <li class="sub"><span class="id">L1</span>La piazza e l'osteria</li>
+        <li class="sub"><span class="id">L2</span>La casa di Nives</li>
+        <li class="sub"><span class="id">L3</span>Il cantiere della diga</li>
+        <li class="sub"><span class="id">L4</span>Il cimitero</li>
+        <li class="sub"><span class="id">L5</span>La cava vecchia</li>
+        <li class="new">Sfide</li>
+        <li class="sub new"><span class="id">S1</span>Ettore Brusa</li>
+        <li class="sub new"><span class="id">S2</span>La galleria</li>
+        <li class="sub new"><span class="id">S3</span>Berto e la dinamite</li>
+        <li>Come può finire</li>
+        <li>Tratti, risorse e nomi <span class="opt">optional</span></li>
+        <li>Pregenerati <span class="opt">on request</span></li>
+        <li>Storico e inventato <span class="opt">optional</span></li>
+      </ul>
+    </nav>
+    <div class="wrap">
+    <table class="tbl">
+      <thead><tr><th>Part</th><th>What the narrator gets</th><th>From</th><th>Length in the sample</th></tr></thead>
+      <tbody>
+        <tr><td>Voce d'apertura</td><td>A first-person monologue, signed. Sets the tone and can be read to the players.</td><td><span class="pill e">Echoes</span></td><td>75 words</td></tr>
+        <tr><td>Dettagli ◆</td><td>Di cosa parla, dove si svolge, quali tematiche esplora. The fourth Echoes field (the dream) is left out.</td><td><span class="pill e">Echoes</span></td><td>75 words</td></tr>
+        <tr><td>Contesto ◆</td><td>Prose under short titles: the situation, the truth, who brings the case, who gains and who loses. NPC looks and manners as side notes.</td><td><span class="pill e">Echoes</span></td><td>330 words, 2 side notes</td></tr>
+        <tr><td>PNG: moventi e scopi ◆</td><td>One row per NPC: vuole, teme, che cosa farà. The tool for improvising.</td><td><span class="pill o">yours</span></td><td>5 rows</td></tr>
+        <tr><td>Se nessuno interviene</td><td>What happens and what is noticed, by day. The fixed points that do not depend on the heroes.</td><td><span class="pill o">yours</span></td><td>6 rows</td></tr>
+        <tr><td>Rivelazioni</td><td>Each with two or three ways to reach it, pointing at places and sfide. No clue table.</td><td><span class="pill o">yours</span></td><td>4 rows</td></tr>
+        <tr><td>Punti di partenza ◆</td><td>Where the heroes can begin, and rumours marked true, half true or false.</td><td><span class="pill e">Echoes</span></td><td>3 hooks, 4 rumours</td></tr>
+        <tr><td>Luoghi ◆</td><td>Read-aloud, che posto è, in gioco, chi c'è, cosa si può scoprire. Minor prove in a side note, as Echoes does on its location pages.</td><td><span class="pill e">Echoes</span> <span class="pill o">yours</span></td><td>5 places, read-aloud 58-67 words</td></tr>
+        <tr><td>Sfide ◆</td><td>One page each: read-aloud, difficoltà e pericolo delle prove, possibili sventure, possibili complicazioni, approfondimenti. Side column: obiettivi, informazioni or conseguenze.</td><td><span class="pill e">Echoes</span> <span class="pill n">new page unit</span></td><td>3 sfide, 230-260 words</td></tr>
+        <tr><td>Come può finire</td><td>Outcomes and what causes them. No climax scene.</td><td><span class="pill o">yours</span></td><td>4 lines</td></tr>
+        <tr><td>Tratti, risorse e nomi</td><td>Suggestions for players who build their own heroes.</td><td><span class="pill e">NtE settings</span></td><td>optional</td></tr>
+        <tr><td>Pregenerati</td><td>By the manual's creation rules only: archetipo, qualità, abilità, risorse, «per cosa sei disposto a rischiare».</td><td><span class="pill e">core manual</span></td><td>on request, not in the sample</td></tr>
+        <tr><td>Storico e inventato</td><td>For real cases. Last, so the print can skip it.</td><td><span class="pill o">yours</span></td><td>optional</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="anno"><ol>
+    <li><b>Dropped from the current open-world template:</b> «La verità» and «Antefatto» (now parts of Contesto), «A colpo d'occhio», «Da tenere a mente», «Verità del mondo», «Mappa dei luoghi», «Complicazioni in attesa», «Indizi», the clue tracker. Any of them can still be added to a document.</li>
+    <li><b>Vocabulary:</b> eroi and narratore, never PG and master.</li>
+    <li><b>A sfida is not tied to one place.</b> «Dove» names the places where it can happen; a place points to its sfide with «→ Sfide: S1».</li>
+  </ol></div>
+</section>
+
+<!-- ============================ 2. PDF ============================== -->
+<section class="view" id="v-pdf">
+  <h1>PDF pages, current look</h1>
+  <p class="lead">Same template and fonts as today's PDF. Images and an Echoes-like look come later. The pages follow the document's order.</p>
+  <div class="pages">
+
+  <figure><figcaption><b>Contesto.</b> Prose in the main column, NPC looks beside it.</figcaption>
+  <div class="sheet"><div class="pg">
+    <div class="tabs-r"><span class="tab">L1</span><span class="tab">L2</span><span class="tab">L3</span><span class="tab">L4</span><span class="tab">L5</span><span class="tab gap">S1</span><span class="tab">S2</span><span class="tab">S3</span></div>
+    <div class="sec">Contesto</div>
+    <div class="cols"><div>
+      <h4 style="margin-top:0">La diga</h4>
+      <p>La Società Idroelettrica Alto Piave costruisce da quattro anni uno sbarramento alla stretta del Corno. Il lago coprirà Sant'Orso, centoquaranta abitanti, una chiesa e un cimitero. Le case nuove sono pronte a Pian di Sopra, sei chilometri più in alto. Sabato all'alba le paratoie si chiudono.</p>
+      <p>Metà del paese ha già traslocato. L'altra metà aspetta l'ultimo giorno, per ripicca o perché non sa dove mettere le bestie.</p>
+      <h4>Che cosa ha trovato Calvi</h4>
+      <p>Renato Calvi, geologo della Società, ha rifatto di sua iniziativa i sondaggi sul versante sinistro, sopra la cava vecchia. Il versante poggia su uno strato di argilla che l'acqua del lago bagnerà. La sua relazione chiede di rinviare l'invaso di un anno e di svuotare la cava.</p>
+      <p>Lunedì ha consegnato la relazione al direttore dei lavori, Ettore Brusa. Brusa l'ha chiusa in un cassetto e gli ha detto di tornare a Milano. Calvi è rimasto: martedì notte è salito alla cava per fotografare le crepe, e la galleria gli è franata alle spalle. È vivo, con una gamba rotta, e ha acqua per pochi giorni.</p>
+      <h4>Chi porta il caso agli eroi</h4>
+      <p>Nives Dal Pont affittava una stanza a Calvi. Giovedì mattina la Società manda a ritirare la sua valigia «per spedirla a Milano», ma sul comodino sono rimasti gli occhiali di ricambio e un quaderno. Nives non si fida dei carabinieri né della Società, e si rivolge a chi conosce: gli eroi.</p>
+      <h4>Il paese diviso</h4>
+      <p>Chi ha firmato per le case nuove non vuole storie: un rinvio significa un altro inverno senza indennizzo. Chi non ha firmato spera in qualunque cosa fermi l'acqua.</p>
+    </div><div>
+      <span class="mark">1</span>
+      <div class="box"><div class="boxt">Renato Calvi</div><p>Quarant'anni, magro, occhiali legati con lo spago. Parla a bassa voce e finisce sempre le frasi. Porta scarponi da montagna sotto il vestito buono.</p></div>
+      <div class="box"><div class="boxt">Nives Dal Pont</div><p>Sessant'anni, vedova, mani da lavandaia. Guarda dritto e non ripete le domande. Tiene le chiavi di casa al collo anche se la casa non avrà più una porta.</p></div>
+    </div></div>
+    <div class="foot"><span>L'acqua sale · Contesto</span><span>2</span></div>
+  </div></div></figure>
+
+  <figure><figcaption><b>A place.</b> As today, plus the minor prove beside it.</figcaption>
+  <div class="sheet"><div class="pg">
+    <div class="tabs-r"><span class="tab">L1</span><span class="tab">L2</span><span class="tab on">L3</span><span class="tab">L4</span><span class="tab">L5</span><span class="tab gap">S1</span><span class="tab">S2</span><span class="tab">S3</span></div>
+    <div class="sh"><span class="id">L3</span><span class="nm">Il cantiere della diga</span><span class="kind">Luogo</span></div>
+    <div class="qt"><span class="lab">Da leggere</span>Il muro chiude la valle da una parete all'altra, grigio e ancora umido in cima. Ai suoi piedi le baracche sembrano scatole. Gli operai smontano le gru senza parlare, e ogni tanto qualcuno alza gli occhi verso il versante di sinistra. Davanti all'ufficio della direzione un uomo in cappotto controlla l'orologio, poi guarda voi, poi di nuovo l'orologio.</div>
+    <div class="cols"><div>
+      <p><span class="lab">Che posto è:</span> lo sbarramento, le baracche e l'ufficio della direzione.</p>
+      <p><span class="lab">In gioco:</span> la relazione, e il tempo di Brusa.</p>
+      <span class="lab blk">Cosa si può scoprire</span>
+      <ul><li>La valigia di Calvi è in ufficio, sotto un tavolo, e non è mai partita.</li><li>Nel registro dei sondaggi mancano le pagine di settembre.</li></ul>
+      <span class="lab blk">Come cambia nel tempo</span>
+      <ul><li>Venerdì: il camino dell'ufficio fuma. Dopo, la copia della relazione non esiste più.</li><li>Venerdì notte: una barca sotto la paratoia di sinistra.</li></ul>
+    </div><div>
+      <div class="box"><div class="boxt">Chi c'è</div><ul><li>Ettore Brusa. <b>→ S1</b></li><li>Gli operai: sanno che il geologo «rompeva», non sanno perché.</li><li>Il maresciallo Sartori, di passaggio ogni mattina.</li></ul></div>
+      <span class="mark">2</span>
+      <div class="box"><div class="boxt">Prove</div><p>Entrare in ufficio di nascosto è difficile <span class="tk"><span class="par">(4<span class="glyph"></span>)</span><span class="dots">●●●●</span></span> e abbastanza pericoloso <span class="tk"><span class="par">(esci di scena estraendo 3<span class="glyph"></span>)</span><span class="dots">●●●</span></span>. Di notte è normale <span class="tk"><span class="par">(3<span class="glyph"></span>)</span><span class="dots">●●●</span></span>, ma molto pericoloso <span class="tk"><span class="par">(esci di scena estraendo 2<span class="glyph"></span>)</span><span class="dots">●●</span></span>.</p></div>
+    </div></div>
+    <div class="foot"><span>L'acqua sale · L3. Il cantiere della diga</span><span>6</span></div>
+  </div></div></figure>
+
+  <figure><figcaption><b>A sfida.</b> New: its own page, tab and side column.</figcaption>
+  <div class="sheet"><div class="pg">
+    <div class="tabs-r"><span class="tab">L1</span><span class="tab">L2</span><span class="tab">L3</span><span class="tab">L4</span><span class="tab">L5</span><span class="tab gap on">S1</span><span class="tab">S2</span><span class="tab">S3</span></div>
+    <span class="mark" style="left:calc(8 * var(--mm)); top:calc(13 * var(--mm)); transform:none">3</span>
+    <div class="sh"><span class="id">S1</span><span class="nm">Ettore Brusa</span><span class="kind">Sfida</span></div>
+    <div class="qt"><span class="lab">Da leggere</span>L'ufficio è caldo, troppo, e odora di carta e di sigaro. Alle pareti ci sono le tavole della diga, con le date scritte in rosso e spuntate una per una. Ne manca una sola. L'uomo dietro la scrivania non vi invita a sedere. Chiude un cassetto con il ginocchio, senza guardarlo, e appoggia le mani aperte sul piano. «Ditemi che cosa vi serve. Ho dieci minuti.»</div>
+    <div class="cols"><div>
+      <span class="mark">4</span>
+      <span class="lab blk">Difficoltà e pericolo delle prove</span>
+      <ul>
+        <li>Fargli ammettere che Calvi non è partito è difficile <span class="tk"><span class="par">(4<span class="glyph"></span>)</span><span class="dots">●●●●</span></span> e per niente pericoloso. Diventa normale <span class="tk"><span class="par">(3<span class="glyph"></span>)</span><span class="dots">●●●</span></span> se gli eroi nominano la valigia.</li>
+        <li>Ottenere la relazione è difficilissimo <span class="tk"><span class="par">(5<span class="glyph"></span>)</span><span class="dots">●●●●●</span></span> e poco pericoloso <span class="tk"><span class="par">(esci di scena estraendo 4<span class="glyph"></span>)</span><span class="dots">●●●●</span></span>: chi esce di scena viene accompagnato fuori dal cantiere dai carabinieri.</li>
+        <li>Portargliela via è una prova del luogo (vedi L3).</li>
+      </ul>
+      <p><span class="lab">Possibili sventure:</span> Diffidato, Licenziato, Sorvegliato.</p>
+      <span class="lab blk">Possibili complicazioni</span>
+      <ul><li>Brusa telefona a Milano: da domani gli eroi hanno contro anche la Società.</li><li>Il maresciallo entra a metà del discorso.</li><li>Brusa offre un indennizzo doppio a un eroe, davanti agli altri.</li></ul>
+      <span class="lab blk">Approfondimenti</span>
+      <p>Brusa non è un assassino e non sa dov'è Calvi: crede davvero che sia partito offeso, e la valigia gli sembra una seccatura. Ha letto la relazione due volte. Si è convinto che un anno di ritardo costi più di un rischio «teorico», e che un geologo giovane esageri. Messo davanti a Calvi vivo, cede; messo davanti a una minaccia, chiama i carabinieri.</p>
+    </div><div>
+      <span class="mark">5</span>
+      <div class="box"><div class="boxt">Dove</div><p>L3. Il cantiere della diga</p></div>
+      <div class="box"><div class="boxt">Obiettivi</div><ul><li>Sapere dov'è la relazione: profondità bassa (2 successi).</li><li>Convincerlo a rinviare l'invaso: profondità alta (7 successi), media (5) con Calvi presente.</li></ul></div>
+    </div></div>
+    <div class="foot"><span>L'acqua sale · S1. Ettore Brusa</span><span>10</span></div>
+  </div></div></figure>
+
+  </div>
+  <div class="anno"><ol>
+    <li><b>Side notes in any section.</b> A side box written under «Contesto» prints beside the prose. Today side boxes are placed only in scenes, the overview and the rules.</li>
+    <li><b>Tokens from prose.</b> You write «difficile (4 b)» in a sentence, as the books do. The PDF replaces the «b» with a token. «Tokens as dots» in the bar above shows the other option: the number becomes dots and the brackets go.</li>
+    <li><b>A sfida is a page unit.</b> It has its own id, an edge tab after the places, an entry in the outline, and can take images and music on the board like a scene.</li>
+    <li><b>Fields with the manual's names.</b> No <code>Tipo:</code> line and no sheet kind to match: a heading under «Sfide» is a sfida.</li>
+    <li><b>Side column.</b> «Dove» and any side box of the sfida: obiettivi, informazioni, conseguenze, or a title of your own.</li>
+  </ol></div>
+</section>
+
+<!-- ============================ 3. SOURCE =========================== -->
+<section class="view" id="v-source">
+  <h1>What you, or the skill, write</h1>
+  <p class="lead">No new syntax: headings, bold labels and the callouts that exist today. Left a place, right a sfida.</p>
+  <div class="src2">
+<pre><span class="h">### L3. Il cantiere della diga</span>
+
+<span class="c">&gt; [!leggi]</span>
+&gt; Il muro chiude la valle da una parete
+&gt; all'altra, grigio e ancora umido in cima. …
+
+<span class="k">**Che posto è:**</span> lo sbarramento, le baracche
+e l'ufficio della direzione.
+
+<span class="k">**In gioco:**</span> la relazione, e il tempo di Brusa.
+
+<span class="k">**Chi c'è**</span>
+
+- Ettore Brusa. → Sfide: S1
+- Gli operai: sanno che il geologo «rompeva»…
+
+<span class="k">**Cosa si può scoprire**</span>
+
+- La valigia di Calvi è in ufficio…
+
+<span class="c">&gt; [!riquadro|laterale] Prove</span>
+&gt; Entrare in ufficio di nascosto è difficile
+&gt; (4 b) e abbastanza pericoloso (esci di scena
+&gt; estraendo 3 b). Di notte è normale (3 b),
+&gt; ma molto pericoloso (esci di scena
+&gt; estraendo 2 b).</pre>
+<pre><span class="h">### S1. Ettore Brusa</span>
+
+<span class="c">&gt; [!leggi]</span>
+&gt; L'ufficio è caldo, troppo, e odora di carta
+&gt; e di sigaro. …
+
+<span class="k">**Dove:**</span> L3.
+
+<span class="k">**Difficoltà e pericolo delle prove**</span>
+
+- Fargli ammettere che Calvi non è partito è
+  difficile (4 b) e per niente pericoloso.
+  Diventa normale (3 b) se gli eroi nominano
+  la valigia.
+- Ottenere la relazione è difficilissimo (5 b)
+  e poco pericoloso (esci di scena estraendo
+  4 b): chi esce di scena viene accompagnato…
+
+<span class="k">**Possibili sventure:**</span> Diffidato, Licenziato,
+Sorvegliato.
+
+<span class="k">**Possibili complicazioni**</span>
+
+- Brusa telefona a Milano…
+
+<span class="k">**Approfondimenti**</span>
+
+Brusa non è un assassino e non sa dov'è
+Calvi: crede davvero che sia partito offeso…
+
+<span class="c">&gt; [!riquadro|laterale] Obiettivi</span>
+&gt; - Sapere dov'è la relazione: profondità
+&gt;   bassa (2 successi).
+&gt; - Convincerlo a rinviare l'invaso: profondità
+&gt;   alta (7 successi), media (5) con Calvi.</pre>
+  </div>
+  <div class="anno"><ol>
+    <li><b>Checks advise, never block.</b> A sfida with no read-aloud or no «Difficoltà e pericolo delle prove» gets a warning. Extra fields and extra sections print where you wrote them.</li>
+    <li><b>A wrong number is flagged.</b> «difficile (3 b)» gets a warning with the manual's value, as the books themselves contain such slips.</li>
+    <li><b>The sfida prefix is the template's choice.</b> «S» here, because places take «L». A template with scenes «S1» would give sfide another letter.</li>
+  </ol></div>
+</section>
+
+</main>
+<script>
+const views = document.querySelectorAll('[data-view]');
+views.forEach(b => b.addEventListener('click', () => {
+  views.forEach(x => x.setAttribute('aria-pressed', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + b.dataset.view));
+  scrollTo(0, 0);
+}));
+const toggle = (id, cls, invert) => document.getElementById(id).addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', on);
+  document.body.classList.toggle(cls, invert ? !on : on);
+});
+toggle('t-dots', 'dots', false);
+toggle('t-marks', 'nomarks', true);
+</script>
+</body>
+</html>
