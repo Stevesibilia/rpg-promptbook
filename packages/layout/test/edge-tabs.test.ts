@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import { parseAdventure, parseCampaign, templates } from 'promptbook-format';
+import { defineTemplate, parseAdventure, parseCampaign, templates, type AdventureTemplateInput } from 'promptbook-format';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEngine, defaultLayoutOptions, toCampaignLayoutInput, toLayoutInput, type Engine } from '../src/index.js';
 import { nodeAssets } from './helpers.js';
@@ -91,6 +91,28 @@ describe('the edge tabs in the PDF', () => {
     const { names, pages } = await tabsOf({ scenes: [scene('S1', 'Uno'), scene('S2', 'Due'), scene('S2', 'Tre')] });
     expect(names).toEqual(['Apertura', 'S1', 'S2', 'S2', 'Schede']);
     expect(pages.map((tabs) => tabs.flatMap((t, i) => (t.on ? [i] : [])))).toEqual([[0], [1], [2], [3], [4]]);
+  });
+
+  it('lights the tab of the part before the NPCs when they stand before the scenes', async () => {
+    const definition = JSON.parse(JSON.stringify(templates.avventura)) as AdventureTemplateInput;
+    const at = (role: string) => definition.sections.findIndex((s) => s.role === role);
+    const [npcs] = definition.sections.splice(at('npcs'), 1);
+    definition.sections.splice(at('scenes'), 0, npcs!);
+    const template = defineTemplate(definition);
+    const text = [
+      '---\ntitolo: Prova\n---',
+      '## La vicenda in breve\n\nTesto.',
+      '## PNG\n\nTesto.',
+      '## Scene',
+      scene('S1', 'Uno'),
+      scene('S2', 'Due'),
+      '## Schede\n\n### Il bruto\n\n- **Note:** grosso.',
+    ].join('\n\n');
+    const input = toLayoutInput(parseAdventure(text, { template }).model, defaultLayoutOptions, { title: 'Prova' }, template);
+    expect(input.tabs).toEqual(['Apertura', 'S1', 'S2', 'Schede']);
+    // The cover, the NPCs, the two scenes, the sheets.
+    const pages = drawnTabs(await engine.pdf(input));
+    expect(pages.map((tabs) => tabs.flatMap((t, i) => (t.on ? [i] : [])))).toEqual([[0], [0], [1], [2], [3]]);
   });
 });
 

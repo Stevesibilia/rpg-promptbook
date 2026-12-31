@@ -14,9 +14,9 @@
 - [x] 2.1 `avventura.typ` prints the pieces in the input's order; the four
       recorded hashes of «L'Ancora di Sabaoth» pass unchanged before anything
       else is added.
-- [ ] 2.2 The edge tabs, the footer and the positions follow the printed
+- [x] 2.2 The edge tabs, the footer and the positions follow the printed
       order.
-- [ ] 2.3 Tests on the printed PDF: the three scenarios of the delta, the
+- [x] 2.3 Tests on the printed PDF: the three scenarios of the delta, the
       tabs of a document with the NPCs first, and
       `docs/mockups/open-shapes-sample.md` with a template that lists its
       sections, read page by page.
