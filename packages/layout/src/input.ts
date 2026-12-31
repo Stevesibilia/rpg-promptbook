@@ -114,6 +114,8 @@ export interface LayoutThreat {
 export interface LayoutScene {
   id: string;
   title: string;
+  // Its edge tab, as an index into `tabs`; null for a scene without an id.
+  tab: number | null;
   from: number;
   // The offset where the scene's source ends.
   to: number;
@@ -165,14 +167,37 @@ export interface LayoutPregenerated {
   characters: { name: string; from: number; blocks: LayoutBlock[] }[];
 }
 
-// Where a section without a role prints: at the end of the part that holds
-// the role section before it in the document.
-export type OwnSlot = 'cover' | 'night' | 'start' | 'rules' | 'scenes' | 'references' | 'before' | 'end';
-
 export interface LayoutOwnSection extends LayoutPart {
   newPage: boolean;
   // Empty unless the section prints with a side column.
   sideBoxes: LayoutBlock[];
+}
+
+// What a piece prints: a part of the input by its name, or nothing of its own
+// («page»: a page's opening, or only sections without a role).
+export type LayoutPieceKind =
+  | 'opening'
+  | 'night'
+  | 'start'
+  | 'rules'
+  | 'scenes'
+  | 'clues'
+  | 'npcs'
+  | 'sheets'
+  | 'pregenerated'
+  | 'before'
+  | 'page';
+
+export interface LayoutPiece {
+  kind: LayoutPieceKind;
+  // Set when the piece opens a part of the PDF: the position the review
+  // names, on a new page or where the piece before it ends.
+  part: { from: number; id: string; label: string; newPage: boolean } | null;
+  // The edge tab, as an index into `tabs`, and the footer's section from here
+  // on; null keeps those of the piece before it.
+  mark: { tab: number | null; section: string } | null;
+  // The sections without a role that print at the end of the piece.
+  own: LayoutOwnSection[];
 }
 
 export interface LayoutInput {
@@ -185,11 +210,12 @@ export interface LayoutInput {
   author: string | null;
   copyright: string | null;
   licence: { short: string; full: string; url: string | null } | null;
-  // The edge tabs: the opening's (`linguetta`, else "Apertura"), "S1"…"Sn",
-  // and the references', named after the sheets section ("Schede").
+  // The edge tabs, in the printed order: the opening's (`linguetta`, else
+  // "Apertura"), "S1"…"Sn", and the references', named after the sheets
+  // section ("Schede").
   tabs: string[];
-  // The sections without a role, by the part they print after.
-  own: Record<OwnSlot, LayoutOwnSection[]>;
+  // What prints, in order: the opening, then the document's order.
+  pieces: LayoutPiece[];
   cover: {
     from: number;
     // The line above the title, and the lines under it.
@@ -227,9 +253,6 @@ export interface LayoutInput {
   rules: (LayoutPart & { sideBoxes: LayoutBlock[] }) | null;
   scenes: LayoutScene[];
   references: {
-    // False when nothing below prints: no page, no tab.
-    print: boolean;
-    from: number;
     clues: LayoutPart | null;
     npcs: LayoutPart | null;
     sheetsTitle: string;
@@ -479,7 +502,7 @@ function trackers(sheet: Sheet): LayoutThreatRow[] {
     .filter((r): r is LayoutThreatRow => r !== null);
 }
 
-function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: boolean): LayoutScene {
+function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: boolean, tab: number | null): LayoutScene {
   const byRole = (role: SceneFieldRole) => {
     const label = roleField(template, role);
     return label === undefined ? undefined : found.fields.find((f) => f.label === label);
@@ -507,6 +530,7 @@ function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: 
   return {
     id: found.id ?? '',
     title: found.title,
+    tab,
     from: found.range.start.offset,
     to: found.range.end.offset,
     place: get('place'),
@@ -561,10 +585,11 @@ function sheetBlocks(template: AdventureTemplate, sheet: Sheet): LayoutBlock[] {
   return out;
 }
 
-// The part an own section prints after, by the role of the section before it.
-const SLOTS: Record<SectionRole, OwnSlot> = {
-  synopsis: 'cover',
-  backstory: 'cover',
+// The piece of the PDF that holds each role section.
+type Slot = Exclude<LayoutPieceKind, 'pregenerated' | 'page'> | 'appendix';
+const SLOTS: Record<SectionRole, Slot> = {
+  synopsis: 'opening',
+  backstory: 'opening',
   overview: 'night',
   reminders: 'night',
   clock: 'night',
@@ -573,32 +598,27 @@ const SLOTS: Record<SectionRole, OwnSlot> = {
   sceneMap: 'start',
   rules: 'rules',
   scenes: 'scenes',
-  clues: 'references',
-  npcs: 'references',
-  sheets: 'references',
+  clues: 'clues',
+  npcs: 'npcs',
+  sheets: 'sheets',
   before: 'before',
-  appendix: 'end',
+  appendix: 'appendix',
 };
+// The slots in the order of the built-in template.
+const CLASSIC: readonly Slot[] = [...new Set(Object.values(SLOTS))];
 
-// The sections the template defines without a role, each in the slot of the
-// nearest role section before it (the cover when there is none), in document
-// order. A role section left out still anchors; sections the template does
-// not know never print.
-function ownSections(template: AdventureTemplate, model: Model): Record<OwnSlot, LayoutOwnSection[]> {
-  const own: Record<OwnSlot, LayoutOwnSection[]> = {
-    cover: [],
-    night: [],
-    start: [],
-    rules: [],
-    scenes: [],
-    references: [],
-    before: [],
-    end: [],
-  };
-  let slot: OwnSlot = 'cover';
+// The slots in document order, the opening first, each where the first of its
+// sections stands. The sections the template defines without a role go in the
+// slot of the nearest role section before them (the opening when there is
+// none), in document order. A role section left out still anchors; sections
+// the template does not know never print.
+function slotsOf(template: AdventureTemplate, model: Model): Map<Slot, LayoutOwnSection[]> {
+  const slots = new Map<Slot, LayoutOwnSection[]>([['opening', []]]);
+  let slot: Slot = 'opening';
   for (const section of model.sections) {
     if (section.role) {
       slot = SLOTS[section.role];
+      if (!slots.has(slot)) slots.set(slot, []);
       continue;
     }
     if (!section.known) continue;
@@ -607,7 +627,7 @@ function ownSections(template: AdventureTemplate, model: Model): Record<OwnSlot,
     const pdf = sectionPdf(definition, 'adventure');
     if (!pdf.print) continue;
     const side = pdf.sideColumn ? section.blocks.filter((b) => boxOf(template, b)?.side) : [];
-    own[slot].push({
+    slots.get(slot)!.push({
       title: definition.heading ?? definition.name,
       from: section.range.start.offset,
       blocks: section.blocks.filter((b) => !side.includes(b)).map((b) => blockOf(template, b)),
@@ -615,7 +635,159 @@ function ownSections(template: AdventureTemplate, model: Model): Record<OwnSlot,
       sideBoxes: side.map((b) => blockOf(template, b)),
     });
   }
-  return own;
+  return slots;
+}
+
+// The parts the pieces print, as the input holds them.
+type Parts = Pick<LayoutInput, 'cover' | 'night' | 'start' | 'rules' | 'references'>;
+
+// The pieces in the order they print, with the edge tabs, and each scene's
+// (adventure-document-order design decisions 2 to 5).
+function piecesOf(
+  slots: Map<Slot, LayoutOwnSection[]>,
+  { cover, night, start, rules, references }: Parts,
+  sheetsFrom: number | null,
+  sceneIds: (string | null)[],
+  openingTab: string,
+): { pieces: LayoutPiece[]; tabs: string[]; sceneTabs: (number | null)[] } {
+  const { clues, npcs, sheets, sheetsTitle, pregenerated, before } = references;
+  const prints: Record<Slot, boolean> = {
+    opening: true,
+    night: night.overviewTitle !== null,
+    start: start.strongStart !== null || start.sceneMap !== null,
+    rules: rules !== null,
+    scenes: sceneIds.length > 0,
+    clues: clues !== null,
+    npcs: npcs !== null,
+    sheets: sheets.length > 0 || pregenerated !== null,
+    before: before !== null,
+    appendix: false,
+  };
+
+  // A preparation left out is no reference: what follows it needs no tab.
+  const isReference = (slot: Slot | undefined) =>
+    slot === 'clues' || slot === 'npcs' || slot === 'sheets' || (slot === 'before' && prints.before);
+
+  // The slots with something to print; the references that follow each other
+  // are one run (decision 4).
+  const runs: Slot[][] = [];
+  for (const [slot, own] of slots) {
+    if (!prints[slot] && own.length === 0) continue;
+    if (isReference(slot) && isReference(runs.at(-1)?.[0])) runs.at(-1)!.push(slot);
+    else runs.push([slot]);
+  }
+  // In the classic order a document with no night keeps the night's place,
+  // which the review's thumbnails name.
+  const places = runs.flat().map((slot) => CLASSIC.indexOf(slot));
+  const classic = places.every((place, i) => i === 0 || place > places[i - 1]!);
+  if (classic && !runs.some(([slot]) => slot === 'night')) runs.splice(1, 0, ['night']);
+  // On a cover with no text the night follows the title.
+  const emptyOpening = cover.synopsis === null && cover.backstory === null && slots.get('opening')!.length === 0;
+  // The last tab marks the run with the sheets, else the last one.
+  const referenceRuns = runs.filter(([slot]) => isReference(slot));
+  const tabbed =
+    referenceRuns.find((run) => prints.sheets && run.includes('sheets')) ??
+    referenceRuns.findLast((run) => run.some((slot) => prints[slot])) ??
+    referenceRuns.at(-1);
+
+  const pieces: LayoutPiece[] = [];
+  const tabs = [openingTab];
+  let sceneTabs: (number | null)[] = [];
+  // The tab in force, and whether the footer still names the opening, as it
+  // does on the night, the start and the rules that follow it.
+  let tab: number | null = 0;
+  let inOpening = true;
+  const add = (piece: Partial<LayoutPiece> & { kind: LayoutPieceKind }) =>
+    pieces.push({ part: null, mark: null, own: [], ...piece });
+  const opens = (id: string, from: number, label: string, newPage = true) => ({ id, from, label, newPage });
+
+  const addReferences = (run: Slot[]) => {
+    const parts = { clues, npcs, sheets: sheets.length > 0 ? { title: sheetsTitle, from: sheetsFrom ?? cover.from } : null };
+    const isPart = (slot: Slot): slot is keyof typeof parts => slot in parts;
+    // A piece that starts the run, or follows one with its own page, opens a
+    // page; the others print under the heading before them.
+    let fresh = true;
+    // Apart from the last tab, a run is under the tab of the part it follows,
+    // and its first heading names the footer.
+    let mark = (section: string): LayoutPiece['mark'] => {
+      mark = () => null;
+      inOpening = false;
+      return { tab, section };
+    };
+    if (run === tabbed) {
+      const label = tabOf(sheetsTitle);
+      tab = tabs.push(label) - 1;
+      const froms = run.map((slot) => (slot === 'sheets' ? sheetsFrom : slot === 'clues' || slot === 'npcs' ? parts[slot]?.from : null));
+      add({
+        kind: 'page',
+        part: opens('references', froms.find((from) => from != null) ?? cover.from, label),
+        mark: mark(`${sheetsTitle} e riferimenti`),
+      });
+      fresh = false;
+    }
+    // The sections without a role after the clues, the NPCs and the sheets
+    // print after the last of the three, before the pregenerated characters.
+    const last = run.findLast(isPart);
+    const lastOwn = run.filter(isPart).flatMap((slot) => slots.get(slot) ?? []);
+    for (const slot of run) {
+      if (isPart(slot)) {
+        const part = parts[slot];
+        const own = slot === last ? lastOwn : [];
+        if (part) {
+          add({
+            kind: slot,
+            part: fresh ? opens(slot, part.from, part.title) : null,
+            mark: fresh ? mark(part.title) : null,
+            own,
+          });
+          fresh = false;
+        } else if (own.length > 0) add({ kind: 'page', own });
+        if (slot === 'sheets' && pregenerated) {
+          add({
+            kind: 'pregenerated',
+            part: opens('pregenerated', pregenerated.from, 'Pregenerati'),
+            mark: mark(pregenerated.title),
+          });
+          fresh = true;
+        }
+      } else if (before) {
+        add({
+          kind: 'before',
+          part: opens('before', before.from, 'Prima della sessione'),
+          mark: mark(before.title),
+          own: slots.get(slot) ?? [],
+        });
+        fresh = true;
+      }
+    }
+  };
+
+  for (const run of runs) {
+    const slot = run[0]!;
+    const own = slots.get(slot) ?? [];
+    // After the scenes or the references, a part of the opening's keeps the
+    // tab before it and names the footer by its heading.
+    const mark = (section: string) => (inOpening ? null : { tab, section });
+    if (isReference(slot)) addReferences(run);
+    else if (slot === 'opening') {
+      add({ kind: slot, part: opens('cover', cover.from, 'Cover', false), mark: { tab, section: openingTab }, own });
+    } else if (slot === 'night') {
+      const newPage = !(emptyOpening && pieces.length === 1);
+      add({ kind: slot, part: opens(slot, night.from, openingTab, newPage), mark: mark(night.overviewTitle ?? openingTab), own });
+    } else if (slot === 'start' && prints.start) {
+      const title = (start.strongStart ?? start.sceneMap)!.title;
+      add({ kind: slot, part: opens(slot, start.from, 'Inizio'), mark: mark(title), own });
+    } else if (slot === 'rules' && rules) {
+      add({ kind: slot, part: opens(slot, rules.from, 'Regole'), mark: mark(rules.title), own });
+    } else if (slot === 'scenes' && prints.scenes) {
+      // A tab for each scene with an id.
+      sceneTabs = sceneIds.map((id) => (id === null ? null : tabs.push(id) - 1));
+      tab = sceneTabs.at(-1)!;
+      inOpening = false;
+      add({ kind: slot, own });
+    } else add({ kind: 'page', own });
+  }
+  return { pieces, tabs, sceneTabs };
 }
 
 // A private-use character, where the template draws a token. As text it leaves
@@ -658,7 +830,7 @@ function withTokens(input: LayoutInput, mark: string): LayoutInput {
   return {
     ...input,
     tokens: true,
-    own: blocks(input.own),
+    pieces: blocks(input.pieces),
     cover: { ...input.cover, synopsis: blocks(input.cover.synopsis), backstory: blocks(input.cover.backstory) },
     night: blocks(input.night),
     start: blocks(input.start),
@@ -753,8 +925,6 @@ export function toLayoutInput(
   const sheets = role('sheets');
   const before = role('before');
   const scenes = printed('scenes') ? model.scenes : [];
-  const ids = scenes.map((s) => s.id).filter((id): id is string => id !== null);
-  const own = ownSections(template, model);
 
   const revelations =
     overview && revelationBlocks.length > 0
@@ -796,7 +966,6 @@ export function toLayoutInput(
     nightParts.truths !== null;
 
   const references = {
-    from: from(clues, npcs, sheets),
     clues: part(clues),
     npcs: part(npcs),
     sheetsTitle: headingOf(template, 'sheets', 'Schede'),
@@ -824,14 +993,31 @@ export function toLayoutInput(
         : null,
     before: part(before),
   };
-  // The references part prints, with its tab, when it has something.
-  const referencesPrint =
-    references.clues !== null ||
-    references.npcs !== null ||
-    references.sheets.length > 0 ||
-    references.pregenerated !== null ||
-    references.before !== null ||
-    own.references.length > 0;
+  const cover = {
+    from: start,
+    over: metaBlocks(OVER),
+    meta: metaBlocks(UNDER),
+    synopsis: part(synopsis),
+    backstory: part(backstory),
+  };
+  const night = {
+    from: from(overview, role('reminders')),
+    overviewTitle: nightPrints ? headingOf(template, 'overview', "A colpo d'occhio") : null,
+    ...nightParts,
+    main: nightMain,
+    side: nightSide,
+  };
+  const startPage = { from: from(strongStart, sceneMap), strongStart: part(strongStart), sceneMap: part(sceneMap) };
+  const rulesPage = rules
+    ? { ...part(rules, rules.blocks.filter((b) => !box(b)?.side))!, sideBoxes: rulesSide.map((b) => toBlock(b)) }
+    : null;
+  const { pieces, tabs, sceneTabs } = piecesOf(
+    slotsOf(template, model),
+    { cover, night, start: startPage, rules: rulesPage, references },
+    sheets?.range.start.offset ?? null,
+    scenes.map((s) => s.id),
+    tabName(values['linguetta']) ?? 'Apertura',
+  );
 
   const input: LayoutInput = {
     // The adventure's layout template, whatever the options say.
@@ -847,30 +1033,14 @@ export function toLayoutInput(
           url: licenceUrl(model.meta.licence),
         }
       : null,
-    tabs: [
-      tabName(values['linguetta']) ?? 'Apertura',
-      ...ids,
-      ...(referencesPrint ? [tabOf(references.sheetsTitle)] : []),
-    ],
-    own,
-    cover: {
-      from: start,
-      over: metaBlocks(OVER),
-      meta: metaBlocks(UNDER),
-      synopsis: part(synopsis),
-      backstory: part(backstory),
-    },
-    night: {
-      from: from(overview, role('reminders')),
-      overviewTitle: nightPrints ? headingOf(template, 'overview', "A colpo d'occhio") : null,
-      ...nightParts,
-      main: nightMain,
-      side: nightSide,
-    },
-    start: { from: from(strongStart, sceneMap), strongStart: part(strongStart), sceneMap: part(sceneMap) },
-    rules: rules ? { ...part(rules, rules.blocks.filter((b) => !box(b)?.side))!, sideBoxes: rulesSide.map((b) => toBlock(b)) } : null,
-    scenes: scenes.map((s) => scene(template, model, s, sheetsPrint)),
-    references: { ...references, print: referencesPrint },
+    tabs,
+    pieces,
+    cover,
+    night,
+    start: startPage,
+    rules: rulesPage,
+    scenes: scenes.map((s, i) => scene(template, model, s, sheetsPrint, sceneTabs[i]!)),
+    references,
   };
   const mark = findSystem(systems, metaValue('system'))?.tokenMark;
   return mark === undefined ? input : withTokens(input, mark);

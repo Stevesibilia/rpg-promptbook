@@ -1,6 +1,6 @@
 import { defineTemplate, parseAdventure, templates, type AdventureTemplateInput } from 'promptbook-format';
 import { describe, expect, it } from 'vitest';
-import { defaultLayoutOptions, toLayoutInput, type LayoutBlock } from '../src/index.js';
+import { defaultLayoutOptions, toLayoutInput, type LayoutBlock, type LayoutInput } from '../src/index.js';
 import { sabaoth } from './helpers.js';
 
 const project = { title: 'Nome del progetto' };
@@ -334,24 +334,26 @@ describe('own sections', () => {
     templates.avventura.sections
       .map((s) => `## ${s.heading ?? s.name}\n\n${body[s.role!] ?? 'Testo.'}\n\n## Dopo ${s.role}\n\nTesto di ${s.role}.\n\n`)
       .join('');
-  const titles = (input: ReturnType<ReturnType<typeof withTemplate>>) =>
-    Object.fromEntries(Object.entries(input.own).map(([slot, list]) => [slot, list.map((s) => s.title)]));
+  const ownOf = (input: LayoutInput) => input.pieces.flatMap((p) => p.own);
 
   it('print after the part of the role section before them, the cover when none', () => {
-    expect(titles(ownAfter(all))).toEqual({
-      cover: ['Prima', 'Dopo synopsis', 'Dopo backstory'],
-      night: ['Dopo overview', 'Dopo reminders', 'Dopo clock', 'Dopo truths'],
-      start: ['Dopo strongStart', 'Dopo sceneMap'],
-      rules: ['Dopo rules'],
-      scenes: ['Dopo scenes'],
-      references: ['Dopo clues', 'Dopo npcs', 'Dopo sheets'],
-      before: ['Dopo before'],
-      end: ['Dopo appendix'],
-    });
+    expect(ownAfter(all).pieces.map((p) => [p.kind, ...p.own.map((s) => s.title)])).toEqual([
+      ['opening', 'Prima', 'Dopo synopsis', 'Dopo backstory'],
+      ['night', 'Dopo overview', 'Dopo reminders', 'Dopo clock', 'Dopo truths'],
+      ['start', 'Dopo strongStart', 'Dopo sceneMap'],
+      ['rules', 'Dopo rules'],
+      ['scenes', 'Dopo scenes'],
+      ['page'],
+      ['clues'],
+      ['npcs'],
+      ['sheets', 'Dopo clues', 'Dopo npcs', 'Dopo sheets'],
+      ['before', 'Dopo before'],
+      ['page', 'Dopo appendix'],
+    ]);
   });
 
   it('keep their blocks, their offset and a new page by default', () => {
-    const [own] = ownAfter(all).own.rules;
+    const [own] = ownAfter(all).pieces.find((p) => p.kind === 'rules')!.own;
     expect(own).toMatchObject({ title: 'Dopo rules', newPage: true, sideBoxes: [] });
     expect(all.slice(own!.from)).toMatch(/^## Dopo rules/);
     expect(markdown(own!.blocks)).toBe('Testo di rules.');
@@ -363,7 +365,7 @@ describe('own sections', () => {
     });
     const doc = sabaoth().replace('## Mappa delle scene', '## Atmosfera\n\nVento.\n\n## Appunti\n\nNote.\n\n## Mappa delle scene');
     const input = leftOut(doc);
-    expect(Object.values(input.own).flat()).toEqual([]);
+    expect(ownOf(input)).toEqual([]);
     expect(JSON.stringify(input)).not.toContain('Appunti');
     expect(JSON.stringify(input)).not.toContain('Vento.');
   });
@@ -374,9 +376,11 @@ describe('own sections', () => {
       '## Atmosfera\n\nVento.\n\n> [!riquadro|laterale] Suoni\n> Campane.\n\n## Mappa delle scene',
     );
     const own = (sideColumn: boolean) =>
-      withTemplate((t) => {
-        t.sections.push({ name: 'Atmosfera', requirement: 'optional', ...(sideColumn ? { pdf: { sideColumn, newPage: false } } : {}) });
-      })(doc).own.start[0]!;
+      ownOf(
+        withTemplate((t) => {
+          t.sections.push({ name: 'Atmosfera', requirement: 'optional', ...(sideColumn ? { pdf: { sideColumn, newPage: false } } : {}) });
+        })(doc),
+      )[0]!;
     expect(markdown(own(true).blocks)).toBe('Vento.');
     expect(markdown(own(true).sideBoxes)).toBe('Campane.');
     expect(own(true).newPage).toBe(false);
@@ -455,9 +459,8 @@ describe('role sections left out', () => {
   it('prints neither the night\'s heading nor the references part when they hold nothing', () => {
     const empty = layout('---\ntitolo: Vuota\n---\n\nSolo testo.\n');
     expect(empty.night.overviewTitle).toBeNull();
-    expect(empty.references.print).toBe(false);
+    expect(empty.pieces.map((p) => p.kind)).toEqual(['opening', 'night']);
     expect(empty.tabs).toEqual(['Apertura']);
-    expect(layout(sabaoth()).references.print).toBe(true);
   });
 
   it('never prints the appendix', () => {
@@ -614,5 +617,128 @@ describe('the placement of the night and scene parts', () => {
     expect(markdown(twice.night.overview?.blocks)).toBe('Il lago tace.');
     expect(markdown(twice.night.revelations?.blocks)).toBe('- **R1.** Ottavio è vivo.');
     expect(JSON.stringify([plain, twice])).not.toMatch(/\{(laterale|principale|latterale)\}/);
+  });
+});
+
+describe('the order of the pieces', () => {
+  const body: Record<string, string> = {
+    scenes: '### S1. Il porto\n\nTesto.\n\n### S2. Il faro\n\nTesto.',
+    sheets: '### Capitano\n\n- **Tipo:** Minaccia',
+  };
+  const PREGENERATED = '\n\n### Pregenerati\n\n#### Ada\n\nTesto.';
+  // A document with these role sections in this order, on a template that
+  // lists them so. Any other name is a section without a role; «-role» is a
+  // section the template leaves out.
+  const inOrder = (names: string[], extra = '') => {
+    const builtin = templates.avventura.sections;
+    const sections = names.map((name) => {
+      const found = builtin.find((s) => s.role === name.replace(/^-/, ''));
+      if (!found) return { name, requirement: 'optional' as const };
+      return { ...found, ...(name.startsWith('-') ? { pdf: { print: false } } : {}) };
+    });
+    const text = sections
+      .map((s) => {
+        const role = 'role' in s ? s.role! : '';
+        return `## ${s.heading ?? s.name}\n\n${body[role] ?? 'Testo.'}${role === 'sheets' ? extra : ''}\n\n`;
+      })
+      .join('');
+    return withTemplate((t) => {
+      t.sections = sections;
+    })(`---\ntitolo: Prova\n---\n\n${text}`);
+  };
+  const kinds = (input: LayoutInput) => input.pieces.map((p) => [p.kind, ...p.own.map((s) => s.title)].join(' + '));
+  const mark = (input: LayoutInput, kind: string) => input.pieces.find((p) => p.kind === kind)!.mark;
+
+  it('is the classic one for Sabaoth, the references as one part', () => {
+    const input = layout(sabaoth());
+    expect(kinds(input)).toEqual(['opening', 'night', 'start', 'scenes', 'page', 'clues', 'npcs', 'sheets', 'pregenerated', 'before']);
+    expect(input.pieces.map((p) => p.part && [p.part.id, p.part.label, p.part.newPage])).toEqual([
+      ['cover', 'Cover', false],
+      ['night', 'Apertura', false],
+      ['start', 'Inizio', true],
+      null,
+      ['references', 'Schede', true],
+      null,
+      null,
+      null,
+      ['pregenerated', 'Pregenerati', true],
+      ['before', 'Prima della sessione', true],
+    ]);
+    // Only the opening and the references name the tab and the footer.
+    expect(input.pieces.flatMap((p) => p.mark ?? [])).toEqual([
+      { tab: 0, section: 'Apertura' },
+      { tab: 6, section: 'Schede e riferimenti' },
+    ]);
+  });
+
+  it('keeps the place of a missing night in the classic order only', () => {
+    const night = inOrder(['synopsis', 'strongStart', 'scenes', 'npcs']).pieces[1]!;
+    expect(night).toMatchObject({ kind: 'night', part: { id: 'night', label: 'Apertura', newPage: true }, mark: null });
+    expect(kinds(inOrder(['synopsis', 'npcs', 'scenes', 'sheets']))).not.toContain('night');
+  });
+
+  it('puts the NPCs before the scenes, under the opening\'s tab', () => {
+    const input = inOrder(['synopsis', 'npcs', 'strongStart', 'scenes', 'sheets']);
+    expect(kinds(input)).toEqual(['opening', 'npcs', 'start', 'scenes', 'page', 'sheets']);
+    expect(input.pieces[1]).toMatchObject({ part: { id: 'npcs', label: 'PNG', newPage: true }, mark: { tab: 0, section: 'PNG' } });
+    expect(mark(input, 'start')).toEqual({ tab: 0, section: 'Inizio forte' });
+    expect(input.tabs).toEqual(['Apertura', 'S1', 'S2', 'Schede']);
+    expect(mark(input, 'page')).toEqual({ tab: 3, section: 'Schede e riferimenti' });
+  });
+
+  it('puts the sheets before the scenes, and their tab too', () => {
+    const input = inOrder(['synopsis', 'sheets', 'scenes', 'npcs', 'rules']);
+    expect(kinds(input)).toEqual(['opening', 'page', 'sheets', 'scenes', 'npcs', 'rules']);
+    expect(input.tabs).toEqual(['Apertura', 'Schede', 'S1', 'S2']);
+    expect(mark(input, 'page')!.tab).toBe(1);
+    expect(input.scenes.map((s) => s.tab)).toEqual([2, 3]);
+    // What follows the scenes is under the last one's tab.
+    expect(mark(input, 'npcs')).toEqual({ tab: 3, section: 'PNG' });
+    expect(mark(input, 'rules')).toEqual({ tab: 3, section: 'Regole della notte' });
+  });
+
+  it('marks the last of the references when no sheet prints', () => {
+    const input = inOrder(['synopsis', 'npcs', 'scenes', 'clues']);
+    expect(kinds(input)).toEqual(['opening', 'npcs', 'scenes', 'page', 'clues']);
+    expect(input.tabs.at(-1)).toBe('Schede');
+  });
+
+  it('keeps a section without a role between the two pieces it stands between', () => {
+    const input = inOrder(['synopsis', 'npcs', 'Rivelazioni', 'scenes', 'sheets']);
+    expect(kinds(input)).toEqual(['opening', 'npcs + Rivelazioni', 'scenes', 'page', 'sheets']);
+  });
+
+  it('joins references with only a section without a role between them', () => {
+    const input = inOrder(['synopsis', 'npcs', 'Voci', 'clues', 'scenes', 'sheets']);
+    expect(kinds(input)).toEqual(['opening', 'npcs', 'clues + Voci', 'scenes', 'page', 'sheets']);
+    expect(input.pieces[2]!.part).toBeNull();
+  });
+
+  it('starts a page after the pregenerated characters and after the preparation', () => {
+    const input = inOrder(['synopsis', 'sheets', 'before', 'npcs', 'Voci', 'clues'], PREGENERATED);
+    expect(kinds(input)).toEqual(['opening', 'page', 'sheets', 'pregenerated', 'before', 'npcs', 'clues + Voci']);
+    expect(input.pieces.map((p) => p.part?.id ?? null)).toEqual(['cover', 'references', null, 'pregenerated', 'before', 'npcs', null]);
+  });
+
+  it('drops a piece left out, and joins the references around it', () => {
+    const input = inOrder(['synopsis', 'npcs', '-rules', 'sheets', 'scenes']);
+    expect(kinds(input)).toEqual(['opening', 'page', 'npcs', 'sheets', 'scenes']);
+    // Its own sections still print where they stand.
+    const own = inOrder(['synopsis', 'npcs', '-rules', 'Voci', 'sheets', 'scenes']);
+    expect(kinds(own)).toEqual(['opening', 'npcs', 'page + Voci', 'page', 'sheets', 'scenes']);
+  });
+
+  it('gives no tab to a section after a preparation left out', () => {
+    const input = inOrder(['synopsis', 'scenes', '-before', 'Voci']);
+    expect(kinds(input)).toEqual(['opening', 'night', 'scenes', 'page + Voci']);
+    expect(input.tabs).toEqual(['Apertura', 'S1', 'S2']);
+  });
+
+  it('keeps the opening first, and the night on an empty cover only when it follows it', () => {
+    expect(kinds(inOrder(['npcs', 'synopsis', 'scenes']))).toEqual(['opening', 'page', 'npcs', 'scenes']);
+    expect(inOrder(['overview', 'scenes']).pieces[1]!.part!.newPage).toBe(false);
+    const after = inOrder(['npcs', 'overview', 'scenes', 'sheets']);
+    expect(kinds(after)).toEqual(['opening', 'npcs', 'night', 'scenes', 'page', 'sheets']);
+    expect(after.pieces[2]!.part!.newPage).toBe(true);
   });
 });

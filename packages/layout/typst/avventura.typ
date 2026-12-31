@@ -350,58 +350,51 @@
   // ---- Apertura: the cover, «La vicenda in breve», «Antefatto» ----------
 
   let cover = input.cover
-  pos("part", cover.from, id: "cover", label: "Cover")
-  part-mark(0, input.tabs.first())
-  block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 3mm), below: 3mm, {
-    if cover.over.len() > 0 {
-      pos("block", cover.over.first().from)
-      show strong: set text(weight: "regular")
-      let line = cover.over.map(b => cmarker.render(b.markdown, smart-punctuation: false, raw-typst: false)).join(" · ")
-      block(below: 2mm, plex-text(size: 8.5pt, tracking: 0.08em, fill: grey, line))
+  let print-opening(own) = {
+    block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 3mm), below: 3mm, {
+      if cover.over.len() > 0 {
+        pos("block", cover.over.first().from)
+        show strong: set text(weight: "regular")
+        let line = cover.over.map(b => cmarker.render(b.markdown, smart-punctuation: false, raw-typst: false)).join(" · ")
+        block(below: 2mm, plex-text(size: 8.5pt, tracking: 0.08em, fill: grey, line))
+      }
+      block(above: 1mm, below: 0mm, text(font: fell, size: 34pt, top-edge: "ascender", input.title))
+      if input.subtitle != none {
+        block(above: 1.5mm, text(font: fell, style: "italic", size: 15pt, fill: accent, input.subtitle))
+      }
+    })
+    {
+      set text(size: 9pt, fill: grey)
+      blocks(cover.meta)
+      // The author, the copyright and the licence, on one line; an SPDX
+      // licence in its short form, linked to its page.
+      let credit(label, value) = [#label-text(label + ":") #value]
+      let credits = ()
+      if input.author != none { credits.push(credit("Autore", input.author)) }
+      if input.copyright != none { credits.push(credit("Copyright", input.copyright)) }
+      if input.licence != none {
+        let l = input.licence
+        credits.push(credit("Licenza", if l.url != none { link(l.url, l.short) } else { l.full }))
+      }
+      if credits.len() > 0 { par(credits.join(" · ")) }
     }
-    block(above: 1mm, below: 0mm, text(font: fell, size: 34pt, top-edge: "ascender", input.title))
-    if input.subtitle != none {
-      block(above: 1.5mm, text(font: fell, style: "italic", size: 15pt, fill: accent, input.subtitle))
+    {
+      set par(justify: true)
+      if cover.synopsis != none {
+        section-heading(cover.synopsis.title, from: cover.synopsis.from)
+        any-blocks(cover.synopsis.blocks)
+      }
+      if cover.backstory != none {
+        section-heading(cover.backstory.title, from: cover.backstory.from)
+        any-blocks(cover.backstory.blocks)
+      }
+      own-sections(own)
     }
-  })
-  {
-    set text(size: 9pt, fill: grey)
-    blocks(cover.meta)
-    // The author, the copyright and the licence, on one line; an SPDX
-    // licence in its short form, linked to its page.
-    let credit(label, value) = [#label-text(label + ":") #value]
-    let credits = ()
-    if input.author != none { credits.push(credit("Autore", input.author)) }
-    if input.copyright != none { credits.push(credit("Copyright", input.copyright)) }
-    if input.licence != none {
-      let l = input.licence
-      credits.push(credit("Licenza", if l.url != none { link(l.url, l.short) } else { l.full }))
-    }
-    if credits.len() > 0 { par(credits.join(" · ")) }
-  }
-  {
-    set par(justify: true)
-    if cover.synopsis != none {
-      section-heading(cover.synopsis.title, from: cover.synopsis.from)
-      any-blocks(cover.synopsis.blocks)
-    }
-    if cover.backstory != none {
-      section-heading(cover.backstory.title, from: cover.backstory.from)
-      any-blocks(cover.backstory.blocks)
-    }
-    own-sections(input.own.cover)
   }
 
   // ---- La notte: «A colpo d'occhio», reminders, clock, truths ------------
 
   let night = input.night
-  let follows = cover.synopsis == none and cover.backstory == none and input.own.cover.len() == 0
-  if not follows { pagebreak(weak: true) }
-  pos("part", night.from, id: "night", label: input.tabs.first())
-  if night.overviewTitle != none {
-    section-heading(night.overviewTitle, from: if night.overview != none { night.overview.from })
-  }
-  if night.overview != none { any-blocks(night.overview.blocks) }
   // Each night part prints in the column the input names for it, with that
   // column's look (design A5).
   let night-main(name, part) = {
@@ -419,28 +412,31 @@
   } else {
     side-box(part.title, { pos("block", part.from); any-blocks(part.blocks) })
   }
-  let night-main-column = for name in night.main { night-main(name, night.at(name)) }
-  // Without a side part or a side box, the main column prints full width.
-  if night.side.len() == 0 and night.sideBoxes.len() == 0 {
-    night-main-column
-  } else {
-    columns-part(
-      night-main-column,
-      {
-        v(5mm)
-        for name in night.side { night-side(name, night.at(name)) }
-        for b in night.sideBoxes { callout(b) }
-      },
-    )
+  let print-night() = {
+    if night.overviewTitle != none {
+      section-heading(night.overviewTitle, from: if night.overview != none { night.overview.from })
+    }
+    if night.overview != none { any-blocks(night.overview.blocks) }
+    let night-main-column = for name in night.main { night-main(name, night.at(name)) }
+    // Without a side part or a side box, the main column prints full width.
+    if night.side.len() == 0 and night.sideBoxes.len() == 0 {
+      night-main-column
+    } else {
+      columns-part(
+        night-main-column,
+        {
+          v(5mm)
+          for name in night.side { night-side(name, night.at(name)) }
+          for b in night.sideBoxes { callout(b) }
+        },
+      )
+    }
   }
-  own-sections(input.own.night)
 
   // ---- Inizio: «Inizio forte», «Mappa delle scene» -----------------------
 
   let start = input.start
-  if start.strongStart != none or start.sceneMap != none {
-    pagebreak(weak: true)
-    pos("part", start.from, id: "start", label: "Inizio")
+  let print-start() = {
     if start.strongStart != none {
       section-heading(start.strongStart.title, from: start.strongStart.from)
       any-blocks(start.strongStart.blocks)
@@ -450,17 +446,13 @@
       any-blocks(start.sceneMap.blocks)
     }
   }
-  own-sections(input.own.start)
 
   // ---- Regole della notte, with its side boxes in the side column --------
 
-  if input.rules != none {
-    pagebreak(weak: true)
-    pos("part", input.rules.from, id: "rules", label: "Regole")
+  let print-rules() = {
     section-heading(input.rules.title, from: input.rules.from)
     with-side(input.rules)
   }
-  own-sections(input.own.rules)
 
   // ---- One part per scene ------------------------------------------------
 
@@ -714,156 +706,160 @@
     })
   }
 
-  // The opening's tab comes first, then one for each scene with an id.
-  let last-tab = 0
-  for scene in input.scenes {
-    if scene.id != "" { last-tab += 1 }
-    pagebreak(weak: true)
-    let heading-text = if scene.id != "" { scene.id + ". " + scene.title } else { scene.title }
-    // The scene header: the id, the title, «Luogo e momento».
-    block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 2.5mm), below: 3mm, {
-      pos("scene", scene.from, id: scene.id, label: if scene.id != "" { scene.id } else { scene.title })
-      part-mark(if scene.id != "" { last-tab }, heading-text)
-      grid(
-        columns: (auto, 1fr),
-        column-gutter: 4mm,
-        align: bottom,
-        if scene.id != "" { text(font: fell, size: 36pt, fill: accent, top-edge: "cap-height", bottom-edge: "baseline", scene.id) },
-        {
-          text(font: fell, size: 22pt, bottom-edge: "descender", scene.title)
-          if scene.place != none {
-            block(above: 1mm, {
-              set text(size: 9pt, fill: grey)
-              inline-field(scene.place)
-            })
-          }
-        },
-      )
-    })
-    if scene.inPlay != none {
-      block(below: 3.5mm, {
-        set text(size: 10pt)
-        pos("block", scene.inPlay.from)
-        label-text("In gioco")
-        [ ]
-        for b in scene.inPlay.blocks { md(b.markdown) }
+  let print-scenes() = {
+    for scene in input.scenes {
+      pagebreak(weak: true)
+      let heading-text = if scene.id != "" { scene.id + ". " + scene.title } else { scene.title }
+      // The scene header: the id, the title, «Luogo e momento».
+      block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 2.5mm), below: 3mm, {
+        pos("scene", scene.from, id: scene.id, label: if scene.id != "" { scene.id } else { scene.title })
+        part-mark(scene.tab, heading-text)
+        grid(
+          columns: (auto, 1fr),
+          column-gutter: 4mm,
+          align: bottom,
+          if scene.id != "" { text(font: fell, size: 36pt, fill: accent, top-edge: "cap-height", bottom-edge: "baseline", scene.id) },
+          {
+            text(font: fell, size: 22pt, bottom-edge: "descender", scene.title)
+            if scene.place != none {
+              block(above: 1mm, {
+                set text(size: 9pt, fill: grey)
+                inline-field(scene.place)
+              })
+            }
+          },
+        )
       })
-    }
-
-    let scene-main-column = {
-      for b in scene.readAlouds { callout(b) }
-      for name in scene.main {
-        let f = scene.at(name)
-        h3(f.label)
-        field-blocks(f)
-      }
-      for b in scene.handouts { callout(b) }
-      for b in scene.boxes { callout(b) }
-      if scene.tests != none {
-        block(width: 100%, stroke: 0.3mm + rule, inset: (x: 3mm, y: 2.5mm), above: 3mm, below: 3mm, breakable: false, {
-          pos("block", scene.tests.from)
-          [*#scene.tests.label.* ]
-          for b in scene.tests.blocks { md(b.markdown) }
-        })
-      }
-      if scene.reactions != none { blk(scene.reactions, table: "reactions") }
-      blocks(scene.tables)
-      if scene.derail != none {
-        block(above: 2.5mm, {
-          pos("block", scene.derail.from)
-          text(fill: accent, weight: "semibold", scene.derail.label + ".")
+      if scene.inPlay != none {
+        block(below: 3.5mm, {
+          set text(size: 10pt)
+          pos("block", scene.inPlay.from)
+          label-text("In gioco")
           [ ]
-          for b in scene.derail.blocks { md(b.markdown) }
+          for b in scene.inPlay.blocks { md(b.markdown) }
         })
       }
-    }
-    // Without a side field, a threat box or a side box, the main column
-    // prints full width.
-    if scene.side.len() == 0 and scene.threats.len() == 0 and scene.sideBoxes.len() == 0 {
-      scene-main-column
-    } else {
-      columns-part(
-        scene-main-column,
-        {
-          for name in scene.side { scene-side(scene.at(name), boxed: name == "mustHave") }
-          for t in scene.threats { threat-box(t) }
-          for b in scene.sideBoxes { callout(b) }
-        },
-      )
-    }
 
-    // Under both columns, in the order the text has them. A bold label the
-    // template does not know prints as written, «Se il tempo stringe:»
-    // included.
-    let below = (scene.situation, scene.decides, ..scene.others).filter(f => f != none).sorted(key: f => f.from)
-    for f in below {
-      if f in scene.others and f.blocks.len() == 1 and f.blocks.first().kind == "paragraph" {
-        pos("block", f.from)
-        md("**" + f.label + ":** " + f.blocks.first().markdown)
-        parbreak()
-      } else {
-        h3(f.label)
-        field-blocks(f)
+      let scene-main-column = {
+        for b in scene.readAlouds { callout(b) }
+        for name in scene.main {
+          let f = scene.at(name)
+          h3(f.label)
+          field-blocks(f)
+        }
+        for b in scene.handouts { callout(b) }
+        for b in scene.boxes { callout(b) }
+        if scene.tests != none {
+          block(width: 100%, stroke: 0.3mm + rule, inset: (x: 3mm, y: 2.5mm), above: 3mm, below: 3mm, breakable: false, {
+            pos("block", scene.tests.from)
+            [*#scene.tests.label.* ]
+            for b in scene.tests.blocks { md(b.markdown) }
+          })
+        }
+        if scene.reactions != none { blk(scene.reactions, table: "reactions") }
+        blocks(scene.tables)
+        if scene.derail != none {
+          block(above: 2.5mm, {
+            pos("block", scene.derail.from)
+            text(fill: accent, weight: "semibold", scene.derail.label + ".")
+            [ ]
+            for b in scene.derail.blocks { md(b.markdown) }
+          })
+        }
       }
+      // Without a side field, a threat box or a side box, the main column
+      // prints full width.
+      if scene.side.len() == 0 and scene.threats.len() == 0 and scene.sideBoxes.len() == 0 {
+        scene-main-column
+      } else {
+        columns-part(
+          scene-main-column,
+          {
+            for name in scene.side { scene-side(scene.at(name), boxed: name == "mustHave") }
+            for t in scene.threats { threat-box(t) }
+            for b in scene.sideBoxes { callout(b) }
+          },
+        )
+      }
+
+      // Under both columns, in the order the text has them. A bold label the
+      // template does not know prints as written, «Se il tempo stringe:»
+      // included.
+      let below = (scene.situation, scene.decides, ..scene.others).filter(f => f != none).sorted(key: f => f.from)
+      for f in below {
+        if f in scene.others and f.blocks.len() == 1 and f.blocks.first().kind == "paragraph" {
+          pos("block", f.from)
+          md("**" + f.label + ":** " + f.blocks.first().markdown)
+          parbreak()
+        } else {
+          h3(f.label)
+          field-blocks(f)
+        }
+      }
+      pos("scene-end", scene.to, id: scene.id)
     }
-    pos("scene-end", scene.to, id: scene.id)
   }
-  own-sections(input.own.scenes)
 
   // ---- Riferimenti: clues, NPCs, sheets, pregenerated, preparation -------
 
   let refs = input.references
-  if refs.print {
-    pagebreak(weak: true)
-    pos("part", refs.from, id: "references", label: input.tabs.last())
-    part-mark(input.tabs.len() - 1, refs.sheetsTitle + " e riferimenti")
-    if refs.clues != none {
-      section-heading(refs.clues.title, from: refs.clues.from)
-      any-blocks(refs.clues.blocks, table: "small")
-    }
-    if refs.npcs != none {
-      section-heading(refs.npcs.title, from: refs.npcs.from)
-      any-blocks(refs.npcs.blocks, table: "small")
-    }
-    if refs.sheets.len() > 0 {
-      section-heading(refs.sheetsTitle)
-      for sheet in refs.sheets {
-        [#block(width: 100%, stroke: 0.3mm + rule, inset: (x: 4mm, top: 3mm, bottom: 1mm), below: 4mm, breakable: false, {
-          pos("block", sheet.from)
-          set text(size: 9.3pt)
-          // Sub-bullets of a field: Spectral has no ‣, Typst's second marker.
-          set list(marker: ([•], [–]))
-          block(below: 2mm, text(font: fell, size: 15pt, fill: accent, bottom-edge: "descender", sheet.title))
-          any-blocks(sheet.blocks)
-          if sheet.trackers.len() > 0 {
-            block(above: 1mm, below: 2mm, { set text(size: 8.8pt); set par(spacing: 1.2mm); threat-rows(sheet.trackers) })
-          }
-        })#label(sheet.label)]
-      }
-    }
-    own-sections(input.own.references)
-    if refs.pregenerated != none {
-      let pregenerated = refs.pregenerated
-      pagebreak(weak: true)
-      pos("part", pregenerated.from, id: "pregenerated", label: "Pregenerati")
-      section-heading(pregenerated.title, from: pregenerated.from)
-      any-blocks(pregenerated.blocks)
-      for character in pregenerated.characters {
-        block(width: 100%, stroke: 0.45mm + ink, inset: (x: 4mm, top: 3mm, bottom: 1mm), below: 4mm, breakable: false, {
-          pos("block", character.from)
-          set text(size: 9.3pt)
-          block(below: 2mm, text(font: fell, size: 15pt, fill: accent, bottom-edge: "descender", character.name))
-          any-blocks(character.blocks)
-        })
-      }
-    }
-    if refs.before != none {
-      pagebreak(weak: true)
-      pos("part", refs.before.from, id: "before", label: "Prima della sessione")
-      section-heading(refs.before.title, from: refs.before.from)
-      any-blocks(refs.before.blocks)
+  let print-table(part) = {
+    section-heading(part.title, from: part.from)
+    any-blocks(part.blocks, table: "small")
+  }
+  let print-sheets() = {
+    section-heading(refs.sheetsTitle)
+    for sheet in refs.sheets {
+      [#block(width: 100%, stroke: 0.3mm + rule, inset: (x: 4mm, top: 3mm, bottom: 1mm), below: 4mm, breakable: false, {
+        pos("block", sheet.from)
+        set text(size: 9.3pt)
+        // Sub-bullets of a field: Spectral has no ‣, Typst's second marker.
+        set list(marker: ([•], [–]))
+        block(below: 2mm, text(font: fell, size: 15pt, fill: accent, bottom-edge: "descender", sheet.title))
+        any-blocks(sheet.blocks)
+        if sheet.trackers.len() > 0 {
+          block(above: 1mm, below: 2mm, { set text(size: 8.8pt); set par(spacing: 1.2mm); threat-rows(sheet.trackers) })
+        }
+      })#label(sheet.label)]
     }
   }
-  own-sections(input.own.before)
-  own-sections(input.own.end)
+  let print-pregenerated() = {
+    let pregenerated = refs.pregenerated
+    section-heading(pregenerated.title, from: pregenerated.from)
+    any-blocks(pregenerated.blocks)
+    for character in pregenerated.characters {
+      block(width: 100%, stroke: 0.45mm + ink, inset: (x: 4mm, top: 3mm, bottom: 1mm), below: 4mm, breakable: false, {
+        pos("block", character.from)
+        set text(size: 9.3pt)
+        block(below: 2mm, text(font: fell, size: 15pt, fill: accent, bottom-edge: "descender", character.name))
+        any-blocks(character.blocks)
+      })
+    }
+  }
+  let print-before() = {
+    section-heading(refs.before.title, from: refs.before.from)
+    any-blocks(refs.before.blocks)
+  }
+
+  // ---- The pieces, in the input's order ----------------------------------
+
+  for piece in input.pieces {
+    if piece.part != none {
+      if piece.part.newPage { pagebreak(weak: true) }
+      pos("part", piece.part.from, id: piece.part.id, label: piece.part.label)
+    }
+    if piece.mark != none { part-mark(piece.mark.tab, piece.mark.section) }
+    if piece.kind == "opening" { print-opening(piece.own) }
+    if piece.kind == "night" { print-night() }
+    if piece.kind == "start" { print-start() }
+    if piece.kind == "rules" { print-rules() }
+    if piece.kind == "scenes" { print-scenes() }
+    if piece.kind == "clues" { print-table(refs.clues) }
+    if piece.kind == "npcs" { print-table(refs.npcs) }
+    if piece.kind == "sheets" { print-sheets() }
+    if piece.kind == "pregenerated" { print-pregenerated() }
+    if piece.kind == "before" { print-before() }
+    // The opening prints its own sections itself, justified as its text.
+    if piece.kind != "opening" { own-sections(piece.own) }
+  }
 }
