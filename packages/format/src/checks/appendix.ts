@@ -1,33 +1,34 @@
-import type { Problem } from '../model.js';
+import type { Problem, Scene } from '../model.js';
 import { escapeRegExp } from '../parse/source.js';
 import type { Check } from './index.js';
 import { problem } from './util.js';
 
-// The appendix against the scenes, by id, and its keys outside it.
+// The appendix against the scenes and the challenges, by id, and its keys outside it.
 export const checkAppendix: Check = ({ model, template, source }) => {
   const out: Problem[] = [];
   const { visual, mood } = template.appendix;
   const appendices = model.sections.filter((s) => s.role === 'appendix');
 
   if (appendices.length > 0) {
-    const sceneIds = new Set(model.scenes.flatMap((s) => (s.id ? [s.id] : [])));
-    for (const scene of model.scenes) {
+    const units = [...model.scenes, ...model.challenges];
+    const unitOf = (scene: Scene) => (model.challenges.includes(scene) ? 'challenge' : 'scene');
+    for (const scene of units) {
       if (scene.id && !model.appendix.some((r) => r.sceneId === scene.id)) {
         out.push(
-          problem('appendix.row.missing', 'warning', `Scene ${scene.id} has no row in the appendix.`, scene.headingRange, {
+          problem('appendix.row.missing', 'warning', `${unitOf(scene) === 'scene' ? 'Scene' : 'Challenge'} ${scene.id} has no row in the appendix.`, scene.headingRange, {
             sceneId: scene.id,
           }),
         );
       }
     }
     for (const row of model.appendix) {
-      const scene = model.scenes.find((s) => s.id !== null && s.id === row.sceneId);
+      const scene = units.find((s) => s.id !== null && s.id === row.sceneId);
       if (!scene) {
         out.push(
           problem(
             'appendix.row.orphan',
             'warning',
-            `The appendix has a row "${row.heading}" that matches no scene id.`,
+            `The appendix has a row "${row.heading}" that matches no scene id${template.ids.challenge === undefined ? '' : ' and no challenge id'}.`,
             row.headingRange,
           ),
         );
@@ -36,7 +37,7 @@ export const checkAppendix: Check = ({ model, template, source }) => {
           problem(
             'appendix.title.mismatch',
             'warning',
-            `The appendix row for ${scene.id} is titled "${row.title}", the scene "${scene.title}".`,
+            `The appendix row for ${scene.id} is titled "${row.title}", the ${unitOf(scene)} "${scene.title}".`,
             row.headingRange,
             { sceneId: scene.id! },
           ),

@@ -356,6 +356,7 @@ export interface Pregenerated {
 }
 
 export interface AppendixRow {
+  // The id of the scene or the challenge the row is for.
   sceneId: string | null;
   title: string;
   heading: string;

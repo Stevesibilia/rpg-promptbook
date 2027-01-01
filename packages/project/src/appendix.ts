@@ -1,15 +1,15 @@
 import type { AdventureTemplate, Model, TextEdit } from 'promptbook-format';
 
 // The board's Add the appendix (asset-board design decision 12): the
-// appendix heading, when the document has none, and one row per scene with
-// empty visual: and mood: lines.
+// appendix heading, when the document has none, and one row per scene, then
+// one per challenge, with empty visual: and mood: lines.
 
-// The scenes the rows are for: those with an id, each id once.
-function sceneRows(template: AdventureTemplate, model: Pick<Model, 'scenes'>): string {
+// The scenes and challenges the rows are for: those with an id, each id once.
+function sceneRows(template: AdventureTemplate, model: Pick<Model, 'scenes' | 'challenges'>): string {
   const { visual, mood } = template.appendix;
   const seen = new Set<string>();
   let rows = '';
-  for (const scene of model.scenes) {
+  for (const scene of [...model.scenes, ...model.challenges]) {
     if (scene.id === null || seen.has(scene.id)) continue;
     seen.add(scene.id);
     rows += `\n### ${scene.id}. ${scene.title}\n\n${visual}:\n\n${mood}:\n`;
@@ -22,7 +22,7 @@ function sceneRows(template: AdventureTemplate, model: Pick<Model, 'scenes'>): s
 // is every row's keys.
 export function appendixEdit(
   text: string,
-  model: Pick<Model, 'sections' | 'scenes' | 'appendix'>,
+  model: Pick<Model, 'sections' | 'scenes' | 'challenges' | 'appendix'>,
   template: AdventureTemplate,
 ): TextEdit | null {
   const existing = model.sections.find((s) => s.role === 'appendix');

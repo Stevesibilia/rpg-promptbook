@@ -241,7 +241,8 @@ function readNpcs(ctx: ParseContext, section: Section): NpcRow[] {
   );
 }
 
-// "### S1. Name" with its "visual:" and "mood:" paragraphs.
+// "### S1. Name", a scene's id or a challenge's, with its "visual:" and
+// "mood:" paragraphs.
 function readAppendixRow(
   ctx: ParseContext,
   model: Model,
@@ -251,7 +252,9 @@ function readAppendixRow(
 ): void {
   const { source, template } = ctx;
   const headingText = plainText(heading).trim();
-  const parsed = sceneHeading(template.ids.scene, headingText);
+  const { scene, challenge } = template.ids;
+  const parsed =
+    sceneHeading(scene, headingText) ?? (challenge === undefined ? null : sceneHeading(challenge, headingText));
   const last = nodes.at(-1) ?? heading;
   const row: AppendixRow = {
     sceneId: parsed?.id ?? null,

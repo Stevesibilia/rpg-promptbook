@@ -46,11 +46,11 @@ that leaves the tests green.
 
 ## 5. A: appendix, board and targets
 
-- [ ] 5.1 `readAppendixRow` and the appendix checks accept challenges.
-- [ ] 5.2 `appendixEdit` adds the challenges' rows after the scenes'; the
+- [x] 5.1 `readAppendixRow` and the appendix checks accept challenges.
+- [x] 5.2 `appendixEdit` adds the challenges' rows after the scenes'; the
       board's empty state counts them.
-- [ ] 5.3 `targetsOf` and `pickTarget` with the kind `challenge`.
-- [ ] 5.4 Tests: a challenge row with image prompts and a music prompt, in the
+- [x] 5.3 `targetsOf` and `pickTarget` with the kind `challenge`.
+- [x] 5.4 Tests: a challenge row with image prompts and a music prompt, in the
       CueBard export and in the Markdown export; `S1` read and found.
 
 ## 6. A: connector

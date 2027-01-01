@@ -19,6 +19,7 @@ import { useToast } from '../ui/Toast.js';
 import { useAuth } from '../auth/context.js';
 import { useOffline } from '../desktop/useDevice.js';
 import { useTemplates } from '../templates/TemplatesContext.js';
+import { addedRows, rowsToAdd } from './appendixRows.js';
 import { ClaudeCard } from './ClaudeCard.js';
 import { useLocalFiles } from './device.js';
 import { CategoryTabs } from './CategoryTabs.js';
@@ -487,13 +488,6 @@ function Strips({
   );
 }
 
-// «S1 to S6», «S1», or nothing without scenes.
-function sceneRange(ids: string[]): string {
-  if (ids.length === 0) return '';
-  if (ids.length === 1) return ` (${ids[0]})`;
-  return ` (${ids[0]} to ${ids.at(-1)})`;
-}
-
 // Screen 3: no appendix, or one with no rows.
 function NoAppendix({
   doc,
@@ -508,7 +502,6 @@ function NoAppendix({
 }) {
   const [busy, setBusy] = useState(false);
   const { templates } = useTemplates();
-  const ids = [...new Set(board.parsed!.model.scenes.flatMap((s) => (s.id ? [s.id] : [])))];
 
   // The edit is computed against the text as parsed: when the text moved on
   // meanwhile, parsed again first.
@@ -527,8 +520,7 @@ function NoAppendix({
             text.insert(edit.from, edit.insert);
           });
         }
-        const n = new Set(parsed.model.scenes.flatMap((s) => (s.id ? [s.id] : []))).size;
-        onToast(`Appendix added with ${n} ${n === 1 ? 'scene' : 'scenes'}. Fill in visual: and mood:, or ask Claude.`);
+        onToast(`Appendix added with ${addedRows(parsed.model)}. Fill in visual: and mood:, or ask Claude.`);
         return;
       }
     } finally {
@@ -563,7 +555,7 @@ function NoAppendix({
         </Link>
       </div>
       <p className="hint" style={{ margin: '10px 0 0' }}>
-        Add the appendix writes the heading and one row per scene{sceneRange(ids)} with empty <code>visual:</code> and{' '}
+        Add the appendix writes the heading and {rowsToAdd(board.parsed!.model)} with empty <code>visual:</code> and{' '}
         <code>mood:</code> lines. Claude can fill them in.
       </p>
     </div>
