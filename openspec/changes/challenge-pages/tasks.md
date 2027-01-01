@@ -65,12 +65,12 @@ that leaves the tests green.
 
 ## 7. A: finish
 
-- [ ] 7.1 Typecheck of the whole repo; layout and web tests, for the entries A
+- [x] 7.1 Typecheck of the whole repo; layout and web tests, for the entries A
       adds there; format, project and server tests, the server's with `TEST_DATABASE_URL` on a throwaway Postgres whose database
       name ends in `_test`.
-- [ ] 7.2 `npx --yes prettier@3 --write` on the Markdown touched only, never
+- [x] 7.2 `npx --yes prettier@3 --write` on the Markdown touched only, never
       on TypeScript or fixtures.
-- [ ] 7.3 Validate with
+- [x] 7.3 Validate with
       `npx --yes @fission-ai/openspec@1.3.1 validate challenge-pages --strict`.
 
 ## 8. B: layout input
