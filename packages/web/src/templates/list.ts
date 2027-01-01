@@ -1,4 +1,4 @@
-import { builtinTemplates, builtinVersions, defaultTemplateRef, latestBuiltin, type Template } from 'promptbook-format';
+import { builtinTemplates, builtinVersions, defaultBuiltin, latestBuiltin, type Template } from 'promptbook-format';
 import type { Settings } from 'promptbook-project';
 import type { StoredTemplate } from '../api.js';
 
@@ -52,17 +52,15 @@ export function projectsOn(usage: Readonly<Record<string, number>>, id: string):
 }
 
 // The default a kind's new projects start from: the settings' id when it
-// names a template of that kind, else the kind's built-in, as the server
-// resolves it (design decision 6).
+// names an own template or a built-in of that kind, else the kind's built-in,
+// as the server resolves it (nte-builtin-templates design decision D5).
 export function defaultIdOf(
   kind: TemplateKind,
   settings: Pick<Settings, 'defaultTemplates'> | null,
   latest: ReadonlyMap<string, StoredTemplate>,
 ): string {
-  const builtin = defaultTemplateRef(kind).id;
   const id = settings?.defaultTemplates[kind];
-  if (!id || id === builtin) return builtin;
-  return latest.get(id)?.body.kind === kind ? id : builtin;
+  return id && latest.get(id)?.body.kind === kind ? id : defaultBuiltin(kind, id).id;
 }
 
 export function templateEntries(

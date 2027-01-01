@@ -77,16 +77,16 @@ Each group is one commit that leaves the tests green.
 
 ## 5. Web: the default and the dialog
 
-- [ ] 5.1 `defaultIdOf` in `templates/list.ts` (lines 57 to 67) uses
+- [x] 5.1 `defaultIdOf` in `templates/list.ts` (lines 57 to 67) uses
       `defaultBuiltin`; `template-list.test.ts` has the new list and a built-in as
       the default.
-- [ ] 5.2 The System field of `NewProjectDialog.tsx` follows design D6, with its
+- [x] 5.2 The System field of `NewProjectDialog.tsx` follows design D6, with its
       rule as a pure function.
-- [ ] 5.2b The dialog's select marks a built-in with « · built-in», with a test.
-- [ ] 5.3 Tests of the rule: no system in the settings; one in the settings with a
+- [x] 5.2b The dialog's select marks a built-in with « · built-in», with a test.
+- [x] 5.3 Tests of the rule: no system in the settings; one in the settings with a
       picked and with a preselected template; a picked template without a system;
       a typed system; an emptied field; a change of category.
-- [ ] 5.4 Web tests green.
+- [x] 5.4 Web tests green.
 
 ## 6. Web: references to challenges
 

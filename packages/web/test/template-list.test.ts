@@ -22,11 +22,14 @@ describe('the template list', () => {
     const entries = templateEntries(stored, usage, defaultSettings());
     expect(entries.map((e) => [e.id, e.name, e.version, e.builtin, e.projects, e.isDefault])).toEqual([
       ['avventura', 'Avventura', 1, true, 4, true],
+      ['open-world-nte', 'Open world Not the End', 1, true, 0, false],
+      ['avventura-nte', 'Avventura Not the End', 1, true, 0, false],
       ['campagna', 'Campagna', 2, true, 1, true],
       ['t-kulthos0001', 'Avventura Kulthos', 2, false, 3, false],
       ['t-dnd0000001', 'One-shot D&D 5e', 1, false, 0, false],
     ]);
-    expect(entries[2]).toMatchObject({ copiedFrom: 'Avventura', system: 'Kulthos', kind: 'adventure' });
+    expect(entries[1]).toMatchObject({ copiedFrom: '', system: 'Not the End', kind: 'adventure' });
+    expect(entries[4]).toMatchObject({ copiedFrom: 'Avventura', system: 'Kulthos', kind: 'adventure' });
   });
 
   it('marks the settings’ default, and the built-in when the settings name a template that is gone', () => {
@@ -39,6 +42,17 @@ describe('the template list', () => {
       'avventura',
       'campagna',
     ]);
+  });
+
+  it('marks a built-in the settings name, and not one of the other kind', () => {
+    const settings = defaultSettings();
+    const marked = () => templateEntries(stored, {}, settings).filter((e) => e.isDefault).map((e) => e.id);
+    settings.defaultTemplates.adventure = 'open-world-nte';
+    expect(marked()).toEqual(['open-world-nte', 'campagna']);
+    settings.defaultTemplates.campaign = 'avventura-nte';
+    expect(marked()).toEqual(['open-world-nte', 'campagna']);
+    settings.defaultTemplates.adventure = 'campagna';
+    expect(marked()).toEqual(['avventura', 'campagna']);
   });
 
   it('sums the projects over every version of one id only', () => {

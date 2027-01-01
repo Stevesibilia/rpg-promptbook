@@ -6,6 +6,7 @@ import { templateEntries } from '../templates/list.js';
 import { useTemplates } from '../templates/TemplatesContext.js';
 import { Modal } from '../ui/Modal.js';
 import { categoryLabels, plural } from './list.js';
+import { systemShown, templateOption } from './new-project.js';
 
 const blurbs: Record<Category, string> = {
   campaign: 'A long story across many sessions. Holds adventures and one-shots.',
@@ -65,7 +66,8 @@ export function NewProjectDialog({
   const [category, setCategory] = useState<Category>('adventure');
   const [title, setTitle] = useState('');
   const [campaignId, setCampaignId] = useState('');
-  const [system, setSystem] = useState('');
+  // What the user typed in System; null while the field follows the template.
+  const [typedSystem, setTypedSystem] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>('draft');
   const [seed, setSeed] = useState('');
   const [error, setError] = useState('');
@@ -78,10 +80,7 @@ export function NewProjectDialog({
   useEffect(() => {
     api
       .settings()
-      .then((s) => {
-        setSettings(s);
-        setSystem((current) => current || s.system);
-      })
+      .then(setSettings)
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Loading the settings failed.'));
   }, []);
 
@@ -93,7 +92,9 @@ export function NewProjectDialog({
   // (mockup state 9).
   const kind = templateKindOf(category);
   const choices = templateEntries(stored, usage, settings).filter((t) => t.kind === kind);
-  const chosen = choices.find((t) => t.id === templateId) ?? choices.find((t) => t.isDefault) ?? choices[0]!;
+  const picked = choices.find((t) => t.id === templateId);
+  const chosen = picked ?? choices.find((t) => t.isDefault) ?? choices[0]!;
+  const system = systemShown({ typed: typedSystem, template: chosen, picked: !!picked, settings });
 
   const skeleton = useMemo(
     () =>
@@ -192,8 +193,7 @@ export function NewProjectDialog({
             <select id="np-template" value={chosen.id} onChange={(e) => setTemplateId(e.target.value)}>
               {choices.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} · v{t.version}
-                  {t.isDefault ? ' (default)' : ''}
+                  {templateOption(t)}
                 </option>
               ))}
             </select>
@@ -221,7 +221,7 @@ export function NewProjectDialog({
           <div className="field row2">
             <div className="field">
               <label htmlFor="np-system">System</label>
-              <input id="np-system" list="np-systems" value={system} onChange={(e) => setSystem(e.target.value)} />
+              <input id="np-system" list="np-systems" value={system} onChange={(e) => setTypedSystem(e.target.value)} />
               <datalist id="np-systems">
                 {systems.map((s) => (
                   <option key={s} value={s} />
