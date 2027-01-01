@@ -14,6 +14,7 @@ import {
   type Template,
 } from 'promptbook-format';
 import { isLocked, keyRenamable, pdfAction, warnsOnDashes, type DraftAction, type ListItems, type ListName } from './draft.js';
+import { challengePrefix } from '../editor/challenges.js';
 import { placeName } from './changes.js';
 import { rowMarks, type Mark } from './marks.js';
 import { PageSketch } from './PageSketch.js';
@@ -604,10 +605,16 @@ export function FieldsTab({ draft, saved, dispatch, readOnly, newUid }: TabProps
 
 const lookNames = { readAloud: 'read-aloud', handout: 'handout', box: 'box' } as const;
 
-// Every place a box may be allowed in: scenes, sheets, any section, and each
-// section with a role the draft has.
+// Every place a box may be allowed in: scenes, challenges when the draft has
+// them, sheets, any section, and each section with a role the draft has.
 function placesOf(draft: AdventureTemplate): Place[] {
-  return ['scene', 'sheet', 'anySection', ...draft.sections.flatMap((s) => (s.role ? [s.role] : []))];
+  return [
+    'scene',
+    ...(challengePrefix(draft) === null ? [] : (['challenge'] as const)),
+    'sheet',
+    'anySection',
+    ...draft.sections.flatMap((s) => (s.role ? [s.role] : [])),
+  ];
 }
 
 export function BoxesTab({ draft, saved, dispatch, readOnly, newUid }: TabProps & { draft: AdventureTemplate }) {

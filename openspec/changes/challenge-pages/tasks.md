@@ -115,9 +115,9 @@ that leaves the tests green.
 
 ## 13. B: template editor
 
-- [ ] 13.1 The role and the place shown and kept; `challenge` offered as a
+- [x] 13.1 The role and the place shown and kept; `challenge` offered as a
       place only when the template has the role.
-- [ ] 13.2 Test: `challengeFields`, `ids.challenge` and `units` unchanged after
+- [x] 13.2 Test: `challengeFields`, `ids.challenge` and `units` unchanged after
       an edit and a save.
 
 ## 14. B: e2e, docs and finish
