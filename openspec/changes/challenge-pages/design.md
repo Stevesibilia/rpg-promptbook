@@ -47,6 +47,8 @@ so a template without the role behaves exactly as today.
   `challengeFields`. The paragraphs, lists and tables after a field, inline or
   block, attach to its `blocks` in order until the next label. A callout or an
   asset image between them does not end the field.
+  Amended at build: so does anything else after the first field, a smaller
+  heading, code or HTML, which would otherwise be lost without a word.
 - Only content before the first field that is not a callout or an asset image
   is unplaced, a table included. So a
   challenge's `tables` in the model stays empty: a table is either in a field or
@@ -249,8 +251,10 @@ Reason: a challenge is found and filled in where the user finds scenes.
 
 ## The test template
 
-An open-world Not the End template, in the test helpers of each package that
-needs it, never a built-in. It starts from a copy of `avventura@1`:
+An open-world Not the End template, never a built-in. Amended at build: it is
+one file, `packages/format/test/open-world.json`, which each package's tests
+read by its path, because the test projects cannot import TypeScript across
+packages. It starts from a copy of `avventura@1`:
 
 - «Luoghi» with the role `scenes` and the prefix `L`, «Sfide» with the role
   `challenges` and the prefix `S`, the marker `→ Sfide:`, the units «Luogo»
