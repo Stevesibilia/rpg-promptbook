@@ -157,6 +157,15 @@ Reason: Claude writes challenges as it writes scenes, with the same guards.
   reference run.
 - One edge tab per challenge with an id, in the order the pieces print. Tabs
   and footers work as for scenes: the footer reads «S1. Ettore Brusa».
+- Amended at build: clues, NPCs and sheets that follow each other take the
+  references' tab only when the sheets or the pregenerated characters print
+  among them, or when no scenes print after them. Otherwise they stay under the
+  tab before them, and their first heading names the footer. Once «Sfide» are
+  challenges the sample has no sheets, and a tab named «Schede» on its NPC page
+  would mark nothing. A document that prints no scenes keeps its references'
+  tab, as the classic order has it. In `layout/test/input.test.ts` one array
+  drops the page that opened the references, for NPCs before the scenes with no
+  sheets.
 - `LayoutChallenge`: `id`, `title`, `tab`, `from`, `to`, `unit`
   (`units.challenge` or null), `where`, `readAlouds`, `fields`, `handouts`,
   `boxes`, `sideBoxes`. `fields` holds every field but `where`, in document

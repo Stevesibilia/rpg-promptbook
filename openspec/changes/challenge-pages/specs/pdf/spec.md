@@ -73,3 +73,63 @@ template without unit words SHALL print as before, byte for byte.
 
 - **WHEN** the PDF of «L'Ancora di Sabaoth» is built
 - **THEN** it has the same bytes as before the change
+
+## MODIFIED Requirements
+
+### Requirement: Adventure tab names
+
+The first edge tab of an adventure's PDF SHALL read the front matter key
+`linguetta`, or «Apertura» when the key is missing or empty. The tab of the
+references SHALL read the first word of the heading the template gives the
+sheets section. Clues and NPCs that print before the scenes, with no sheets
+and no pregenerated characters beside them, SHALL have no such tab: they
+SHALL stay under the tab before them, and the footer SHALL read their first
+heading. The footer and the review's thumbnails SHALL name these
+parts from the same texts, whole. A `linguetta` that YAML reads as a number
+or a boolean SHALL name the tab with that value as text.
+
+A name of several words SHALL wrap inside its tab. It SHALL print smaller
+only when its longest word is wider than the tab, or its lines are taller.
+
+The pages of a scene with an id SHALL light that scene's own tab, also when
+another tab has the same name.
+
+#### Scenario: No name set
+
+- **WHEN** an adventure without `linguetta` is printed
+- **THEN** the first tab and the opening pages' footer read «Apertura»
+
+#### Scenario: Name set
+
+- **WHEN** the front matter has `linguetta: Giorno`
+- **THEN** the first tab and the opening pages' footer read «Giorno»
+
+#### Scenario: Renamed sheets section
+
+- **WHEN** the template names its sheets section «Sfide»
+- **THEN** the last tab reads «Sfide» and the footer of its pages
+  «Sfide e riferimenti»
+
+#### Scenario: Name of several words
+
+- **WHEN** the front matter has `linguetta: Dal 24 giugno`
+- **THEN** the first tab reads «Dal 24 giugno» on two lines, at the size of a
+  short name, and the footer reads it whole
+
+#### Scenario: Numeric name
+
+- **WHEN** the front matter has `linguetta: 1890`
+- **THEN** the first tab reads «1890»
+
+#### Scenario: Two scenes with the same id
+
+- **WHEN** two scenes have the id `S2`
+- **THEN** the pages of the first light the first `S2` tab, and the pages of
+  the second light the second
+
+#### Scenario: NPCs before the places, and no sheets
+
+- **WHEN** a document has the NPCs before its places, the challenges after them
+  and no sheets
+- **THEN** no tab reads «Schede», and the NPCs' page keeps the first tab, with
+  the heading of the NPCs in the footer

@@ -75,10 +75,10 @@ that leaves the tests green.
 
 ## 8. B: layout input
 
-- [ ] 8.1 `LayoutChallenge`, `LayoutInput.challenges`, the piece kind, one tab
+- [x] 8.1 `LayoutChallenge`, `LayoutInput.challenges`, the piece kind, one tab
       per challenge, `unit` on scenes.
-- [ ] 8.2 «Dove» as the place's id and title; references as links; tokens.
-- [ ] 8.3 Tests on the input: the order of pieces and tabs, challenges before
+- [x] 8.2 «Dove» as the place's id and title; references as links; tokens.
+- [x] 8.3 Tests on the input: the order of pieces and tabs, challenges before
       the places, a link after an inline field's text, the section left out,
       a template without the role.
 
