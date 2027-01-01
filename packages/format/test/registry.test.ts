@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   builtinTemplates,
   builtinVersions,
+  defaultBuiltin,
   defaultTemplateRef,
   defineTemplate,
   implicitTemplateRef,
@@ -15,12 +16,20 @@ import {
 } from '../src/index.js';
 
 describe('the registry', () => {
-  it('lists avventura@1, campagna@1 and campagna@2', () => {
-    expect(builtinTemplates.map((t) => `${t.id}@${t.version}`)).toEqual(['avventura@1', 'campagna@1', 'campagna@2']);
+  it('lists the adventures, «Avventura» first, then the campaigns', () => {
+    expect(builtinTemplates.map((t) => `${t.id}@${t.version}`)).toEqual([
+      'avventura@1',
+      'open-world-nte@1',
+      'avventura-nte@1',
+      'campagna@1',
+      'campagna@2',
+    ]);
   });
 
   it('answers a built-in by id and version, exactly', () => {
     expect(resolveTemplate({ id: 'avventura', version: 1 })).toBe(templates.avventura);
+    expect(resolveTemplate({ id: 'open-world-nte', version: 1 })).toBe(templates.openWorldNte);
+    expect(resolveTemplate({ id: 'avventura-nte', version: 1 })).toBe(templates.avventuraNte);
     expect(resolveTemplate({ id: 'campagna', version: 1 })).toBe(templates.campagna);
     expect(resolveTemplate({ id: 'campagna', version: 2 })).toBe(templates.campagnaV2);
     expect(resolveTemplate({ id: 'campagna', version: 3 })).toBeUndefined();
@@ -49,6 +58,20 @@ describe('the registry', () => {
   it('gives each kind its latest built-in as the default', () => {
     expect(defaultTemplateRef('adventure')).toEqual({ id: 'avventura', version: 1 });
     expect(defaultTemplateRef('campaign')).toEqual({ id: 'campagna', version: 2 });
+  });
+
+  it('reads a default as the built-in of the kind it names', () => {
+    expect(defaultBuiltin('adventure', 'open-world-nte')).toBe(templates.openWorldNte);
+    expect(defaultBuiltin('adventure', 'avventura-nte')).toBe(templates.avventuraNte);
+    expect(defaultBuiltin('adventure', 'avventura')).toBe(templates.avventura);
+    expect(defaultBuiltin('campaign', 'campagna')).toBe(templates.campagnaV2);
+  });
+
+  it("reads a default of the other kind, an unknown one and none as the kind's own", () => {
+    for (const id of ['campagna', 't-0123456789', '', null, undefined]) {
+      expect(defaultBuiltin('adventure', id)).toBe(templates.avventura);
+    }
+    for (const id of ['avventura-nte', 'saga', undefined]) expect(defaultBuiltin('campaign', id)).toBe(templates.campagnaV2);
   });
 
   it('reads a project that records no template as the first built-in of its kind', () => {

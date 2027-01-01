@@ -1,7 +1,7 @@
 {
   "id": "open-world",
   "version": 1,
-  "name": "Open world Not the End",
+  "name": "Open world di prova",
   "kind": "adventure",
   "system": "Not the End",
   "ids": { "scene": "L", "revelation": "R", "clue": "I", "challenge": "S" },

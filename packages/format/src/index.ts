@@ -1,5 +1,7 @@
 import { avventura } from './template/avventura.js';
+import { avventuraNte } from './template/avventura-nte.js';
 import { campagna, campagnaV2 } from './template/campagna.js';
+import { openWorldNte } from './template/open-world-nte.js';
 
 export { parseAdventure, type ParseOptions } from './parse/index.js';
 export {
@@ -26,6 +28,7 @@ export { defineTemplate, templateName, TemplateError } from './template/schema.j
 export {
   builtinTemplates,
   builtinVersions,
+  defaultBuiltin,
   defaultTemplateRef,
   implicitTemplateRef,
   latestBuiltin,
@@ -102,4 +105,4 @@ export type {
 
 // The built-ins by id, for tests and fixtures; product code resolves a
 // project's template instead.
-export const templates = { avventura, campagna, campagnaV2 } as const;
+export const templates = { avventura, openWorldNte, avventuraNte, campagna, campagnaV2 } as const;

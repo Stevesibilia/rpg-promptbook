@@ -4,30 +4,30 @@ Each group is one commit that leaves the tests green.
 
 ## 1. Format: the two templates
 
-- [ ] 1.1 `open-world-nte.ts` as design D2 and `avventura-nte.ts` as D3, in
+- [x] 1.1 `open-world-nte.ts` as design D2 and `avventura-nte.ts` as D3, in
       `packages/format/src/template/`.
-- [ ] 1.2 Register both after `avventura` in `registry.ts`; export
+- [x] 1.2 Register both after `avventura` in `registry.ts`; export
       `openWorldNte` and `avventuraNte` in `templates` (`index.ts`).
-- [ ] 1.3 `defaultBuiltin(kind, id?)` in `registry.ts`, exported, with tests: a
+- [x] 1.3 `defaultBuiltin(kind, id?)` in `registry.ts`, exported, with tests: a
       built-in of the kind, one of the other kind, an unknown id, no id.
-- [ ] 1.4 Tests of `open-world-nte`: «L'acqua sale» has L1 to L5, S1 to S3, every
+- [x] 1.4 Tests of `open-world-nte`: «L'acqua sale» has L1 to L5, S1 to S3, every
       reference resolved and no error; the full list of its problems is pinned
       and reported; no check fails for a role the template lacks; a place's clue
       without an id gives no problem, one that names R1 gives
       `clue.revelation.missing`.
-- [ ] 1.5 Tests of the prefix `SF` on `avventura-nte`: `### SF1.` under «Sfide» is
+- [x] 1.5 Tests of the prefix `SF` on `avventura-nte`: `### SF1.` under «Sfide» is
       a challenge and never a scene; `→ Sfide: SF1` and `→ Sfide: SF1, SF2`
       resolve; rows `S1` and `SF1` in the appendix; «Dove» naming S1, S9 and SF1;
       the scene map with S1 and no row for SF1.
-- [ ] 1.6 Tests of a template without «Indizi»: R1 with one clue gives no `clue.`
+- [x] 1.6 Tests of a template without «Indizi»: R1 with one clue gives no `clue.`
       problem, R1 with none gives `clue.revelation.count`, `## Indizi` gives
       `section.unknown`.
-- [ ] 1.7 `registry.test.ts`: the new list of built-ins, defaults unchanged.
+- [x] 1.7 `registry.test.ts`: the new list of built-ins, defaults unchanged.
       `challenges.template.test.ts`: «is in no built-in» becomes `avventura` and
       the campaign templates have none of it, the two new ones do.
-- [ ] 1.8 Rename `open-world.json`'s template «Open world di prova», and fix the
+- [x] 1.8 Rename `open-world.json`'s template «Open world di prova», and fix the
       comment of `test/open-world.ts`.
-- [ ] 1.9 Format tests and typecheck green.
+- [x] 1.9 Format tests and typecheck green.
 
 ## 2. Layout: no overview
 

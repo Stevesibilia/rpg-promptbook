@@ -85,11 +85,12 @@ describe('challenge settings in a template', () => {
     expect(issues((t) => (t.challengeFields![2]!.role = 'cast' as never))[0]).toMatch(/^challengeFields\[2\]\.role: /);
   });
 
-  it('is in no built-in', () => {
+  it('is in the two built-ins for Not the End, and in no other', () => {
     for (const template of builtinTemplates) {
-      expect(template.sections.some((s) => s.role === 'challenges')).toBe(false);
-      for (const key of ['challengeFields', 'units']) expect(template).not.toHaveProperty(key);
-      if (template.kind === 'adventure') expect(template.ids).not.toHaveProperty('challenge');
+      const expected = ['open-world-nte', 'avventura-nte'].includes(template.id);
+      expect(template.sections.some((s) => s.role === 'challenges')).toBe(expected);
+      for (const key of ['challengeFields', 'units']) expect(key in template).toBe(expected);
+      if (template.kind === 'adventure') expect('challenge' in template.ids).toBe(expected);
     }
   });
 });
