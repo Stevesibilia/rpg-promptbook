@@ -99,10 +99,10 @@ that leaves the tests green.
 
 ## 11. B: outline and navigation
 
-- [ ] 11.1 Challenges in `placesOf` and `fromAnalysis`, not movable; `S1` in
+- [x] 11.1 Challenges in `placesOf` and `fromAnalysis`, not movable; `S1` in
       the Checks list; `?scene=S1`.
-- [ ] 11.2 Heading decoration and syntax sheet.
-- [ ] 11.3 Tests: the outline, a badge on a challenge, the decoration, the
+- [x] 11.2 Heading decoration and syntax sheet.
+- [x] 11.3 Tests: the outline, a badge on a challenge, the decoration, the
       syntax sheet with and without the role.
 
 ## 12. B: inserts and inspector

@@ -291,8 +291,8 @@ export function EditorPage({ doc }: { doc: Y.Doc }) {
   };
 
   // `?scene=S3` (asset-board design decision 12): once the first analysis is
-  // in, the cursor goes to that scene's heading as the outline's jump puts
-  // it, and the parameter is dropped. An unknown id leaves the document at
+  // in, the cursor goes to the heading of the scene or the challenge with that
+  // id as the outline's jump puts it, and the parameter is dropped. An unknown id leaves the document at
   // the top.
   const [search, setSearch] = useSearchParams();
   const scene = search.get('scene');
@@ -315,7 +315,7 @@ export function EditorPage({ doc }: { doc: Y.Doc }) {
       if (analysis?.checked && !analysis.result) return false;
       done = true;
       const item = analysis?.checked
-        ? outlineOf(view.state).find((i) => i.kind === 'scene' && i.id === scene)
+        ? outlineOf(view.state).find((i) => (i.kind === 'scene' || i.kind === 'challenge') && i.id === scene)
         : undefined;
       if (item) jumpTo(view, item.head);
       drop();

@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language';
 import { Facet, StateEffect, StateField, type EditorState, type Extension, type Range, type Text } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { columnOfWord, type AdventureTemplate, type CalloutDefinition } from 'promptbook-format';
+import { challengePrefix } from '../challenges.js';
 
 // The live preview (design decision 4): decorations over the source, built
 // from the Markdown syntax tree so they follow every keystroke. Marks show on
@@ -10,8 +11,9 @@ import { columnOfWord, type AdventureTemplate, type CalloutDefinition } from 'pr
 
 export interface PreviewConfig {
   callouts: readonly CalloutDefinition[];
-  // The scene id prefix ("S"), styled in scene headings; null for none.
-  sceneIdPrefix: string | null;
+  // The id prefixes ("S") styled in ### headings: the scenes', and the
+  // challenges' when the template has them.
+  idPrefixes: readonly string[];
   // Column marks (`{laterale}`) styled after a ## heading or a bold label:
   // adventures and one-shots only, so a campaign shows braces as text.
   columnMarks: boolean;
@@ -19,7 +21,7 @@ export interface PreviewConfig {
 
 export const previewConfigOf = (template: AdventureTemplate, checked: boolean): PreviewConfig => ({
   callouts: template.callouts,
-  sceneIdPrefix: checked ? template.ids.scene : null,
+  idPrefixes: checked ? [template.ids.scene, challengePrefix(template)].filter((p) => p !== null) : [],
   columnMarks: checked,
 });
 
@@ -203,10 +205,10 @@ export function inlineItems(
             // A heading that is nothing but the mark keeps it as its text.
             if (mark && rest.slice(0, mark.index).trim()) items.push(markItem(start + mark.index, mark[0], mark[1]!));
           }
-          if (heading[1] === '3' && config.sceneIdPrefix) {
+          if (heading[1] === '3' && config.idPrefixes.length > 0) {
             const start = marks[0] ? marks[0].to : node.from;
             const rest = doc.sliceString(start, line.to);
-            const id = new RegExp(`^\\s*(${escapeRegExp(config.sceneIdPrefix)}\\d+\\.)`).exec(rest);
+            const id = new RegExp(`^\\s*((?:${config.idPrefixes.map(escapeRegExp).join('|')})\\d+\\.)`).exec(rest);
             if (id) {
               const at = start + id[0].length - id[1]!.length;
               items.push({ kind: 'mark', from: at, to: at + id[1]!.length, className: 'cm-sid' });
