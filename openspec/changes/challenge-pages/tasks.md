@@ -84,12 +84,12 @@ that leaves the tests green.
 
 ## 9. B: the Typst page
 
-- [ ] 9.1 `print-challenges`, the unit word, links to `challenge-` labels; the
+- [x] 9.1 `print-challenges`, the unit word, links to `challenge-` labels; the
       four Sabaoth hashes pass before anything else is added, else stop and
       report.
-- [ ] 9.2 Tests on the printed PDF: every scenario of the `pdf` delta, a
+- [x] 9.2 Tests on the printed PDF: every scenario of the `pdf` delta, a
       repeated id, a challenge without a side column.
-- [ ] 9.3 PNG proofs of a place page and of S1, with their path in the
+- [x] 9.3 PNG proofs of a place page and of S1, with their path in the
       hand-back.
 
 ## 10. B: positions, review and layout checks

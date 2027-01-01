@@ -168,7 +168,10 @@
   task-list-marker: checked => checkbox(checked: checked),
   scope: (
     heading: (level: 1, body) => h3(body),
-    link: (dest, body) => if type(dest) == label {
+    // A challenge is found by its tab: its link has no page number.
+    link: (dest, body) => if type(dest) == label and str(dest).starts-with("challenge-") {
+      link(dest, body)
+    } else if type(dest) == label {
       [#link(dest, body), p. #page-of(dest)]
     } else { link(dest, body) },
     image: (..args) => none,
@@ -706,29 +709,39 @@
     })
   }
 
+  // The header of a page unit, a scene or a challenge: the id, the title with
+  // `under` below it, and the template's word for the unit at the right.
+  // Without that word the grid has no third column, and prints as before it.
+  let unit-header(unit, under: none) = {
+    let heading-text = if unit.id != "" { unit.id + ". " + unit.title } else { unit.title }
+    block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 2.5mm), below: 3mm, {
+      pos("scene", unit.from, id: unit.id, label: if unit.id != "" { unit.id } else { unit.title })
+      part-mark(unit.tab, heading-text)
+      grid(
+        columns: if unit.unit != none { (auto, 1fr, auto) } else { (auto, 1fr) },
+        column-gutter: 4mm,
+        align: bottom,
+        if unit.id != "" { text(font: fell, size: 36pt, fill: accent, top-edge: "cap-height", bottom-edge: "baseline", unit.id) },
+        {
+          text(font: fell, size: 22pt, bottom-edge: "descender", unit.title)
+          under
+        },
+        ..if unit.unit != none {
+          (plex-text(weight: 600, size: 8.5pt, tracking: 0.1em, fill: grey, upper(unit.unit)),)
+        },
+      )
+    })
+  }
+
   let print-scenes() = {
     for scene in input.scenes {
       pagebreak(weak: true)
-      let heading-text = if scene.id != "" { scene.id + ". " + scene.title } else { scene.title }
-      // The scene header: the id, the title, «Luogo e momento».
-      block(width: 100%, stroke: (bottom: 0.6mm + ink), inset: (bottom: 2.5mm), below: 3mm, {
-        pos("scene", scene.from, id: scene.id, label: if scene.id != "" { scene.id } else { scene.title })
-        part-mark(scene.tab, heading-text)
-        grid(
-          columns: (auto, 1fr),
-          column-gutter: 4mm,
-          align: bottom,
-          if scene.id != "" { text(font: fell, size: 36pt, fill: accent, top-edge: "cap-height", bottom-edge: "baseline", scene.id) },
-          {
-            text(font: fell, size: 22pt, bottom-edge: "descender", scene.title)
-            if scene.place != none {
-              block(above: 1mm, {
-                set text(size: 9pt, fill: grey)
-                inline-field(scene.place)
-              })
-            }
-          },
-        )
+      // «Luogo e momento» prints under the title.
+      unit-header(scene, under: if scene.place != none {
+        block(above: 1mm, {
+          set text(size: 9pt, fill: grey)
+          inline-field(scene.place)
+        })
       })
       if scene.inPlay != none {
         block(below: 3.5mm, {
@@ -800,6 +813,49 @@
     }
   }
 
+  // ---- One page per challenge --------------------------------------------
+
+  // A field of the main column: a block field under its heading, an inline
+  // one with its label before its text; what follows the text prints after it.
+  let challenge-field(f) = if f.form == "block" {
+    h3(f.label)
+    field-blocks(f)
+  } else {
+    pos("block", f.from)
+    label-text(f.label + ":")
+    let rest = f.blocks
+    if rest.len() > 0 and rest.first().from == f.from {
+      [ ]
+      md(rest.first().markdown)
+      rest = rest.slice(1)
+    }
+    parbreak()
+    any-blocks(rest)
+  }
+
+  let print-challenges() = {
+    for challenge in input.challenges {
+      pagebreak(weak: true)
+      // The label its references link to.
+      if challenge.label != none { [#unit-header(challenge)#label(challenge.label)] } else { unit-header(challenge) }
+      for b in challenge.readAlouds { callout(b) }
+      let main = {
+        for f in challenge.fields { challenge-field(f) }
+        for b in challenge.handouts { callout(b) }
+        for b in challenge.boxes { callout(b) }
+      }
+      if challenge.where == none and challenge.sideBoxes.len() == 0 {
+        main
+      } else {
+        columns-part(main, {
+          if challenge.where != none { scene-side(challenge.where) }
+          for b in challenge.sideBoxes { callout(b) }
+        })
+      }
+      pos("scene-end", challenge.to, id: challenge.id)
+    }
+  }
+
   // ---- Riferimenti: clues, NPCs, sheets, pregenerated, preparation -------
 
   let refs = input.references
@@ -854,6 +910,7 @@
     if piece.kind == "start" { print-start() }
     if piece.kind == "rules" { print-rules() }
     if piece.kind == "scenes" { print-scenes() }
+    if piece.kind == "challenges" { print-challenges() }
     if piece.kind == "clues" { print-table(refs.clues) }
     if piece.kind == "npcs" { print-table(refs.npcs) }
     if piece.kind == "sheets" { print-sheets() }
