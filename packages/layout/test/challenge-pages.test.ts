@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createEngine,
   defaultLayoutOptions,
+  layoutChecks,
   toLayoutInput,
   type BuildResult,
   type Engine,
@@ -163,5 +164,35 @@ describe('a challenge', () => {
   it('prints without an id, with its title only', async () => {
     const built = await print(one('**Dove:** qui.').replace('S1. Uno', 'Senza numero'));
     expect(built.positions.find((p) => p.kind === 'scene')!.label).toBe('Senza numero');
+  });
+});
+
+describe('the review of the challenges', () => {
+  const checks = (built: BuildResult) => layoutChecks(built.positions, built.pages);
+
+  it('finds a challenge that leaves half of its page empty', async () => {
+    const short = text.replace(/(### S2\. La galleria\n)[\s\S]*?(?=### S3\.)/, '$1\n**Dove:** L5.\n\n');
+    const built = await print(short);
+    const on = pageOfScene(built, 'S2');
+    expect(pageOfScene(built, 'S3')).toBe(on + 1);
+    expect(checks(built)).toContainEqual({
+      message: `Half of page ${on} is empty: S2 ends early`,
+      where: `S2 · page ${on}`,
+      page: on,
+      sceneId: 'S2',
+    });
+  });
+
+  it('finds a challenge of three pages', async () => {
+    const paragraph = `${'Una riga di testo che riempie la colonna. '.repeat(12)}\n\n`;
+    const built = await print(text.replace('Calvi è lucido', `${paragraph.repeat(14)}Calvi è lucido`));
+    const on = pageOfScene(built, 'S2');
+    expect(pageOfScene(built, 'S3')).toBe(on + 3);
+    expect(checks(built)).toContainEqual({
+      message: 'S2 runs to 3 pages (the others take 1)',
+      where: `S2 · pages ${on}–${on + 2}`,
+      page: on,
+      sceneId: 'S2',
+    });
   });
 });

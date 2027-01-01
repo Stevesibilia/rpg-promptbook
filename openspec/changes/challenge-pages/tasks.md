@@ -94,7 +94,7 @@ that leaves the tests green.
 
 ## 10. B: positions, review and layout checks
 
-- [ ] 10.1 Tests: a thumbnail labelled S1, a half-empty challenge page, a
+- [x] 10.1 Tests: a thumbnail labelled S1, a half-empty challenge page, a
       challenge of three pages.
 
 ## 11. B: outline and navigation
