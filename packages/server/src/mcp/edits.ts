@@ -1,4 +1,12 @@
-import { parseAdventure, type Problem, type Template, type TemplateRef, type TextEdit } from 'promptbook-format';
+import {
+  parseAdventure,
+  type AdventureTemplate,
+  type Model,
+  type Problem,
+  type Template,
+  type TemplateRef,
+  type TextEdit,
+} from 'promptbook-format';
 import {
   findTarget,
   LIMITS,
@@ -147,6 +155,8 @@ function withoutLeadingBlankLines(markdown: string): string {
 // A heading line is short; a longer one is refused before any regex sees it.
 export const HEADING_LINE_MAX = 300;
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
 
 function invalidMarkdown(message: string, field = 'markdown'): ToolRefusal {
@@ -154,7 +164,7 @@ function invalidMarkdown(message: string, field = 'markdown'): ToolRefusal {
 }
 
 // The new text must open with a heading of the target's level, and for a
-// scene with the same id.
+// scene or a challenge with the same id.
 function checkHeading(markdown: string, target: Target, field?: string): void {
   const newline = markdown.indexOf('\n');
   const line = (newline === -1 ? markdown : markdown.slice(0, newline)).replace(/\r$/, '');
@@ -168,10 +178,11 @@ function checkHeading(markdown: string, target: Target, field?: string): void {
       field,
     );
   }
-  if (target.kind === 'scene' && /^S\d+$/i.test(target.target)) {
-    const id = /^(S\d+)\b/i.exec(heading[2]!)?.[1];
-    if (id?.toUpperCase() !== target.target.toUpperCase()) {
-      throw invalidMarkdown(`A scene keeps its id: the heading must start with ### ${target.target}.`, field);
+  // One without an id is named by its heading, which is also its title.
+  if ((target.kind === 'scene' || target.kind === 'challenge') && target.target !== target.title) {
+    const same = new RegExp(`^${escapeRegExp(target.target)}(?![\\p{L}\\p{N}])`, 'iu').test(heading[2]!);
+    if (!same) {
+      throw invalidMarkdown(`A ${target.kind} keeps its id: the heading must start with ### ${target.target}.`, field);
     }
   }
 }
@@ -246,7 +257,7 @@ interface Planned<Result> {
 }
 
 interface Edit<Result> {
-  tool: 'replace_section' | 'add_scene' | 'edit_section' | 'replace_sections' | 'move_section';
+  tool: 'replace_section' | 'add_scene' | 'add_challenge' | 'edit_section' | 'replace_sections' | 'move_section';
   // Runs on the live text and refuses by throwing.
   plan: (text: string, context: PlanContext) => Planned<Result>;
   // One attempt: a text that moved after the plan was made is
@@ -492,44 +503,81 @@ export function replaceSections(
   });
 }
 
-export function addScene(
-  caller: Caller,
-  project: ProjectRow,
-  input: { title: string; markdown: string },
-): Promise<EditResult> {
-  if (project.category === 'campaign') {
-    throw new AppError(400, 'not_an_adventure', 'A campaign has no scenes; add_scene works on adventures and one-shots.');
-  }
+// What add_scene and add_challenge add, and where.
+interface Unit {
+  tool: 'add_scene' | 'add_challenge';
+  kind: 'scene' | 'challenge';
+  role: 'scenes' | 'challenges';
+  units: (model: Model) => Model['scenes'];
+  prefix: (template: AdventureTemplate) => string | undefined;
+  // The refusal of a document without the section, or whose template has none.
+  noSection: (template: AdventureTemplate) => AppError;
+}
+
+const SCENE: Unit = {
+  tool: 'add_scene',
+  kind: 'scene',
+  role: 'scenes',
+  units: (model) => model.scenes,
+  prefix: (template) => template.ids.scene,
+  noSection: () => new AppError(409, 'no_scene_section', 'This document has no «Scene» section to add a scene to.'),
+};
+
+const CHALLENGE: Unit = {
+  tool: 'add_challenge',
+  kind: 'challenge',
+  role: 'challenges',
+  units: (model) => model.challenges,
+  prefix: (template) => template.ids.challenge,
+  noSection: (template) => {
+    const section = template.sections.find((s) => s.role === 'challenges');
+    return new AppError(
+      409,
+      'no_challenge_section',
+      section
+        ? `This document has no «${section.name}» section to add a challenge to.`
+        : `The project’s template «${template.name}» has no section for challenges.`,
+    );
+  },
+};
+
+type NewUnit = { title: string; markdown: string };
+
+export const addScene = (caller: Caller, project: ProjectRow, input: NewUnit) => addUnit(caller, project, input, SCENE);
+
+export const addChallenge = (caller: Caller, project: ProjectRow, input: NewUnit) =>
+  addUnit(caller, project, input, CHALLENGE);
+
+function addUnit(caller: Caller, project: ProjectRow, input: NewUnit, unit: Unit): Promise<EditResult> {
+  const notAnAdventure = () =>
+    new AppError(400, 'not_an_adventure', `A campaign has no ${unit.role}; ${unit.tool} works on adventures and one-shots.`);
+  if (project.category === 'campaign') throw notAnAdventure();
   const body = withoutLeadingBlankLines(withoutTrailingBlanks(input.markdown));
   const title = input.title.trim();
   const plan = (text: string, context: PlanContext): Planned<Omit<EditResult, 'snapshotId'>> => {
     const { template } = context;
-    if (template.kind !== 'adventure') {
-      throw new AppError(400, 'not_an_adventure', 'A campaign has no scenes; add_scene works on adventures and one-shots.');
-    }
+    if (template.kind !== 'adventure') throw notAnAdventure();
     const { model } = parseAdventure(text, { template });
-    const section = model.sections.find((s) => s.role === 'scenes');
-    if (!section) {
-      throw new AppError(409, 'no_scene_section', 'This document has no «Scene» section to add a scene to.');
-    }
-    const prefix = template.ids.scene;
-    const sceneId = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`, 'i');
-    const highest = Math.max(0, ...model.scenes.map((s) => Number(sceneId.exec(s.id ?? '')?.[1] ?? 0)));
+    const section = model.sections.find((s) => s.role === unit.role);
+    const prefix = unit.prefix(template);
+    if (!section || prefix === undefined) throw unit.noSection(template);
+    const numbered = new RegExp(`^${escapeRegExp(prefix)}(\\d+)$`, 'i');
+    const highest = Math.max(0, ...unit.units(model).map((s) => Number(numbered.exec(s.id ?? '')?.[1] ?? 0)));
     const id = `${prefix}${highest + 1}`;
-    // After the last scene, or at the end of the «Scene» section.
+    // After the last one, or at the end of their section.
     const targets = targetsOf(text, template);
     const place =
-      targets.filter((t) => t.kind === 'scene').at(-1) ??
+      targets.filter((t) => t.kind === unit.kind).at(-1) ??
       targets.find((t) => t.kind === 'section' && t.target === section.id);
-    if (!place) throw new Error('The «Scene» section has no span');
+    if (!place) throw new Error(`The «${section.id}» section has no span`);
     const at = place.to;
-    const scene = `### ${id}. ${title}${body ? `\n\n${body}` : ''}`;
-    const next = `${text.slice(0, at)}\n\n${scene}${text.slice(at)}`;
+    const added = `### ${id}. ${title}${body ? `\n\n${body}` : ''}`;
+    const next = `${text.slice(0, at)}\n\n${added}${text.slice(at)}`;
     const from = at + 2;
-    const end = from + scene.length;
+    const end = from + added.length;
     const after = spanAfter(findTarget(next, template, id), from, end);
     const reported = report(text, next, from, end, context);
-    const afterHash = textHash(scene);
+    const afterHash = textHash(added);
     return {
       write: next,
       label: labelOf(id, after.title),
@@ -542,7 +590,7 @@ export function addScene(
       },
     };
   };
-  return apply(caller, project, { tool: 'add_scene', once: true, plan });
+  return apply(caller, project, { tool: unit.tool, once: true, plan });
 }
 
 // A text without its trailing blank lines, as a target's span ends: the
@@ -618,7 +666,7 @@ export function moveSection(
         throw new ToolRefusal(
           409,
           'not_movable',
-          `«${target.target}» is a ${target.kind}: only whole sections move. The user moves scenes in the app.`,
+          `«${target.target}» is a ${target.kind}: only whole sections move.${target.kind === 'scene' ? ' The user moves scenes in the app.' : ''}`,
           undefined,
           field,
         );
@@ -680,7 +728,7 @@ export function registerEditTools(kit: ToolKit): void {
 
   kit.tool(
     'edit_section',
-    'Replace one passage of one target of a project’s prep document (a section, a scene, a sheet, the pregenerated characters block or one pregenerated character; a heading of a campaign), for a small change: no hash, and the rest of the target is not sent. oldText must be in the target exactly once, copied character by character from read_document, line breaks included: otherwise the call is refused with text_not_found or text_not_unique, and a longer passage makes it unique. newText may be empty, to delete the passage. The heading stays, as in replace_section. In an adventure or a one-shot the result reports the errors and warnings before and after, and the problems in the target: problems are reported, never refused. A snapshot is kept first, and the user can undo the edit. ' +
+    'Replace one passage of one target of a project’s prep document (a section, a scene, a challenge, a sheet, the pregenerated characters block or one pregenerated character; a heading of a campaign), for a small change: no hash, and the rest of the target is not sent. oldText must be in the target exactly once, copied character by character from read_document, line breaks included: otherwise the call is refused with text_not_found or text_not_unique, and a longer passage makes it unique. newText may be empty, to delete the passage. The heading stays, as in replace_section. In an adventure or a one-shot the result reports the errors and warnings before and after, and the problems in the target: problems are reported, never refused. A snapshot is kept first, and the user can undo the edit. ' +
       HIDDEN_COUNTS,
     { title: 'Edit a passage', readOnly: false, idempotent: false },
     {
@@ -694,7 +742,7 @@ export function registerEditTools(kit: ToolKit): void {
 
   kit.tool(
     'replace_sections',
-    `Replace several targets of a project’s prep document in one call, 1 to ${SECTIONS_MAX}, each as replace_section does: its whole new text, heading included, and the hash you read. All are written, or none: when one is refused the message names it and nothing changes. Targets that overlap (the Pregenerati block and one of its characters, a section and one of its scenes) are refused with overlapping_targets. The texts together take at most ${SECTIONS_MARKDOWN_MAX} characters. The result has the counts before and after, and each target’s new hash and problems. One snapshot is kept first for the whole call, and the user can restore it from History. ${HIDDEN_COUNTS}`,
+    `Replace several targets of a project’s prep document in one call, 1 to ${SECTIONS_MAX}, each as replace_section does: its whole new text, heading included, and the hash you read. All are written, or none: when one is refused the message names it and nothing changes. Targets that overlap (the Pregenerati block and one of its characters, a section and one of its scenes or challenges) are refused with overlapping_targets. The texts together take at most ${SECTIONS_MARKDOWN_MAX} characters. The result has the counts before and after, and each target’s new hash and problems. One snapshot is kept first for the whole call, and the user can restore it from History. ${HIDDEN_COUNTS}`,
     { title: 'Replace several sections', readOnly: false, idempotent: false, destructive: true },
     {
       projectId,
@@ -712,7 +760,7 @@ export function registerEditTools(kit: ToolKit): void {
 
   kit.tool(
     'move_section',
-    'Move a whole section of an adventure or a one-shot before or after another section, or a heading of a campaign (##, or ### with what is under it) before or after one of the same level, with its text unchanged. Send before or after, one of the two. Scenes, sheets and pregenerated characters are refused with not_movable: scenes keep their ids, and the user moves them in the app. The project’s template decides the order of the sections: one out of that order is moved all the same and reported as a section.order error; to change the order for good, change it in the template. The result has the counts before and after, the problems in the moved section and any problem of order. A snapshot is kept first, and the user can restore it from History. ' +
+    'Move a whole section of an adventure or a one-shot before or after another section, or a heading of a campaign (##, or ### with what is under it) before or after one of the same level, with its text unchanged. Send before or after, one of the two. Scenes, challenges, sheets and pregenerated characters are refused with not_movable: scenes keep their ids, and the user moves them in the app. The project’s template decides the order of the sections: one out of that order is moved all the same and reported as a section.order error; to change the order for good, change it in the template. The result has the counts before and after, the problems in the moved section and any problem of order. A snapshot is kept first, and the user can restore it from History. ' +
       HIDDEN_COUNTS,
     { title: 'Move a section', readOnly: false, idempotent: false },
     {

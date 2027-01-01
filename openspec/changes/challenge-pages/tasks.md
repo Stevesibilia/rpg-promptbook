@@ -55,12 +55,12 @@ that leaves the tests green.
 
 ## 6. A: connector
 
-- [ ] 6.1 `add_challenge` in `edits.ts` and `tools.ts`, with
+- [x] 6.1 `add_challenge` in `edits.ts` and `tools.ts`, with
       `no_challenge_section`.
-- [ ] 6.2 Undo of an added challenge in `snapshots.ts`.
-- [ ] 6.3 Descriptions of the document and board tools and the server
+- [x] 6.2 Undo of an added challenge in `snapshots.ts`.
+- [x] 6.3 Descriptions of the document and board tools and the server
       instructions name challenges; `move_section` refuses one.
-- [ ] 6.4 Server tests with the test template inserted in the database: add,
+- [x] 6.4 Server tests with the test template inserted in the database: add,
       read, replace, edit, undo, board prompts, every refusal.
 
 ## 7. A: finish

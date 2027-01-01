@@ -39,7 +39,7 @@ import { registerBoardTools } from './board.js';
 import { entryDate, logDate, registerHistoryTools } from './history.js';
 import { registerProjectTools, seedText } from './project.js';
 import { refOf, registerTemplateTools } from './templates.js';
-import { addScene, check, locate, MARKDOWN_MAX, registerEditTools, replaceSection } from './edits.js';
+import { addChallenge, addScene, check, locate, MARKDOWN_MAX, registerEditTools, replaceSection } from './edits.js';
 import type { Db } from '../db.js';
 import type { ImageStarter } from '../images/start.js';
 import type { Sync } from '../sync.js';
@@ -75,6 +75,7 @@ export const TOOL_NAMES = [
   'replace_sections',
   'move_section',
   'add_scene',
+  'add_challenge',
   'list_todo',
   'add_todo',
   'get_inspiration',
@@ -107,7 +108,8 @@ export const INSTRUCTIONS = [
   'Promptbook holds the prep of tabletop role-playing games: campaigns, adventures and one-shots.',
   `${READ_LOG_FIRST} At the end of a brainstorm, write one entry with add_brainstorm_entry: the ideas, the decisions, the rejected ideas with why, and the open questions.`,
   'To edit the prep document, read the section first with read_document, then send replace_section the hash you read, keeping the heading and its column mark ({principale} or {laterale}) when it has one. For a small change send edit_section only the passage and its new wording; for several sections send them together with replace_sections. The template’s field names (Luogo e momento, [!leggi]…) stay in Italian.',
-  'Document templates set a project’s sections, scene fields and boxes. To change one, read it with get_template, then send patch_template the entries to change with the version you read, or save_template_version the whole template for a large rewrite; built-ins are read-only, so duplicate_template first. Projects keep their version until update_project_template moves them.',
+  'Some templates have challenges («Sfide») beside the scenes or places, each with its own id: add one with add_challenge, and name one by its id in the document and board tools, as you name a scene.',
+  'Document templates set a project’s sections, scene and challenge fields and boxes. To change one, read it with get_template, then send patch_template the entries to change with the version you read, or save_template_version the whole template for a large rewrite; built-ins are read-only, so duplicate_template first. Projects keep their version until update_project_template moves them.',
   'For a board’s prompts, read get_board first. Image prompts come in five categories: Scenes (any number per scene), General, PCs, NPCs and Handouts (a name and a prompt each); add them with add_image_prompt, change them with update_image_prompt. Write them with the rules get_board gives in imageRules, the same for every account. A campaign’s board has no scenes: General, PCs, NPCs and Handouts, and General music for the whole campaign. Music is one Suno prompt per scene, written with set_scene_prompts, plus any number of General music prompts for the whole adventure or campaign (a main theme, combat, ambience), written with add_music_prompt and update_music_prompt. generate_image makes images on a prompt and spends the user’s money; attach_atelier_image puts an image already in Atelier on a prompt.',
 ].join('\n');
 
@@ -390,7 +392,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'get_outline',
-    'The parts of a project’s prep document you can read and replace one at a time: sections, scenes (by id, S3), sheets, the pregenerated characters block (Pregenerati) and each pregenerated character (by name) of an adventure or one-shot, with the errors and warnings in each; the ## and ### headings of a campaign, which is not checked. Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.',
+    'The parts of a project’s prep document you can read and replace one at a time: sections, scenes (by id, S3), challenges (by id, on a template that has them), sheets, the pregenerated characters block (Pregenerati) and each pregenerated character (by name) of an adventure or one-shot, with the errors and warnings in each; the ## and ### headings of a campaign, which is not checked. Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.',
     { title: 'Get the outline', readOnly: true, idempotent: true },
     { projectId },
     async (args) => {
@@ -420,7 +422,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'read_document',
-    'Read a project’s prep document in Markdown: the whole of it, or one target from get_outline (a section’s name, a scene id such as S3, a sheet’s name, the pregenerated characters block’s name (Pregenerati) or a pregenerated character’s name; for a campaign a heading’s text). Answers the text and its hash, which replace_section and replace_sections need.',
+    'Read a project’s prep document in Markdown: the whole of it, or one target from get_outline (a section’s name, a scene’s or a challenge’s id such as S3, a sheet’s name, the pregenerated characters block’s name (Pregenerati) or a pregenerated character’s name; for a campaign a heading’s text). Answers the text and its hash, which replace_section and replace_sections need.',
     { title: 'Read the document', readOnly: true, idempotent: true },
     {
       projectId,
@@ -439,7 +441,7 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
 
   tool(
     'replace_section',
-    'Replace one target of a project’s prep document (a section, a scene, a sheet, the pregenerated characters block or one pregenerated character; a heading of a campaign), heading included. Read it first with read_document and send the hash you read: if the user changed it since, the call is refused and you read it again. Keep the heading as it is (a scene keeps its id; a character keeps its name: to add, remove or rename characters, replace the Pregenerati block); the template’s field names stay in Italian. In an adventure or a one-shot the result reports the errors and warnings before and after, and the problems in the new text: problems are reported, never refused, so fix them in later edits when you can. A snapshot of the text before the edit is kept, and the user can undo it. Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.',
+    'Replace one target of a project’s prep document (a section, a scene, a challenge, a sheet, the pregenerated characters block or one pregenerated character; a heading of a campaign), heading included. Read it first with read_document and send the hash you read: if the user changed it since, the call is refused and you read it again. Keep the heading as it is (a scene or a challenge keeps its id; a character keeps its name: to add, remove or rename characters, replace the Pregenerati block); the template’s field names stay in Italian. In an adventure or a one-shot the result reports the errors and warnings before and after, and the problems in the new text: problems are reported, never refused, so fix them in later edits when you can. A snapshot of the text before the edit is kept, and the user can undo it. Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.',
     { title: 'Replace a section', readOnly: false, idempotent: false, destructive: true },
     {
       projectId,
@@ -472,6 +474,27 @@ export function registerTools(server: McpServer, caller: McpCaller, { db, sync, 
     async (args) => {
       const project = await projectOf(args.projectId);
       return addScene(kit, project, args);
+    },
+  );
+
+  tool(
+    'add_challenge',
+    'Add a challenge at the end of the section for challenges («Sfide») of an adventure or a one-shot, with the next id after the template’s challenge prefix. Only a template whose sections include one with the role challenges has them; on any other the call is refused with no_challenge_section. ' +
+      'Read the template first with get_template: `challengeFields` lists the fields, with their form and whether they are required, and `callouts` the boxes allowed in `challenge`. The labels stay in Italian, as the template writes them. ' +
+      'Send the title and the challenge’s body without its heading. A field is a bold label, **Label:** text or **Label** alone; the paragraphs, lists and tables after it belong to it, up to the next label. Start the body with the read-aloud box, when the template allows one, and the first field: other text before the first field has no place. ' +
+      'A scene or a place names a challenge by its id after the template’s reference marker. ' +
+      'Problems never refuse the challenge: it is written and the result lists them; fix them in later edits when you can. ' +
+      'A snapshot is kept first, and the user can undo it. ' +
+      'Counts leave out problems the user hid; results still list them, marked hidden (dismissed, or snoozed until a date): leave them alone unless the user asks.',
+    { title: 'Add a challenge', readOnly: false, idempotent: false },
+    {
+      projectId,
+      title: requiredText(LIMITS.name).regex(/^[^\r\n]*$/, 'must be one line'),
+      markdown: z.string().max(MARKDOWN_MAX).describe('The challenge’s body, without its ### heading.'),
+    },
+    async (args) => {
+      const project = await projectOf(args.projectId);
+      return addChallenge(kit, project, args);
     },
   );
 
