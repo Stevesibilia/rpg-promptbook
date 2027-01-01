@@ -821,7 +821,7 @@
   color: var(--primary);
 }
 
-/* The `/` menu and the sheet names (design decision 9) */
+/* The `/` menu and the references (design decision 9) */
 .editor .cm-editor .cm-tooltip-autocomplete {
   padding: 4px 0;
 }

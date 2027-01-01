@@ -89,6 +89,24 @@ signing out with removal says how many are not uploaded yet. The CueBard
 export works offline from these files (see Images and music); the Markdown
 folder export needs the server.
 
+## Document templates
+
+Every project is written on a document template: its sections, the fields of a
+scene, the boxes, and how the PDF prints them. Four come with Promptbook:
+
+- **Avventura**, for adventures and one-shots of any game: a chain of scenes,
+  with revelations and a clue table.
+- **Open world Not the End**, for adventures and one-shots: places to visit
+  in any order (L1, L2) and challenges (S1, S2), each challenge on its own page.
+- **Avventura Not the End**, for adventures and one-shots: the scenes of
+  Avventura (S1, S2) and challenges (SF1, SF2), without the clue table.
+- **Campagna**, for campaigns.
+
+Built-ins are read-only: duplicate one in Settings → Document templates to make
+your own. **Make default** there works on any template, built-in or yours, and
+new projects of that kind start from it; you can still pick another in the New
+project dialog, where System follows the template you pick until you type in it.
+
 ## Images and music
 
 Each adventure and one-shot has a board, **Images and music** in the rail,

@@ -70,7 +70,7 @@ const calloutSyntax = (c: CalloutDefinition) => `> [!${c.meta ? `${c.type}|${c.m
 // What the menu offers at `pos`, from the latest analysis (fresh or stale:
 // it only lists; choosing an entry parses again). In a scene, its missing
 // fields first, then the callouts allowed there and not yet at their limit,
-// the sheet reference, the reactions table when it has none, and New scene;
+// the reference, the reactions table when it has none, and New scene;
 // in a section, the callouts allowed in it, and New scene in the scenes
 // section. A challenge and its section are offered the same way, with New
 // challenge and no reactions table (challenge-pages design decision D9); a
@@ -280,8 +280,8 @@ function slashResult(template: AdventureTemplate, context: CompletionContext): C
 }
 
 // The text after the references marker on the cursor's line, up to the
-// cursor: what a challenge or a sheet name completes. Null past a comma or a bracket,
-// where the name has ended.
+// cursor: what a challenge or a sheet name completes. Null past a comma or a
+// bracket, where the name has ended.
 export function sheetQuery(state: EditorState, pos: number, marker: string): { from: number; query: string } | null {
   const line = state.doc.lineAt(pos);
   const before = line.text.slice(0, pos - line.from);

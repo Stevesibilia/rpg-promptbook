@@ -116,17 +116,17 @@ Each group is one commit that leaves the tests green.
 
 ## 8. Docs, proofs and final checks
 
-- [ ] 8.1 `README.md` and `docs/design.md` say which built-ins exist, what each is
+- [x] 8.1 `README.md` and `docs/design.md` say which built-ins exist, what each is
       for, and that any of them can be the default.
-- [ ] 8.2 The proofs of design D10, with their paths and the two lists of
+- [x] 8.2 The proofs of design D10, with their paths and the two lists of
       problems in the hand-back.
-- [ ] 8.3 Self-review of the dialog and the completion for races and missing
+- [x] 8.3 Self-review of the dialog and the completion for races and missing
       guards: settings or templates that arrive after the user typed or picked.
-- [ ] 8.4 `tsc -b`; the suites of format, layout, project, server, web and
+- [x] 8.4 `tsc -b`; the suites of format, layout, project, server, web and
       desktop; build of web and desktop.
-- [ ] 8.5 `npm run e2e`, then again with `E2E_CPU_THROTTLE=3`. Rerun a known flaky
+- [x] 8.5 `npm run e2e`, then again with `E2E_CPU_THROTTLE=3`. Rerun a known flaky
       test before blaming the diff.
-- [ ] 8.6 `npx --yes prettier@3 --write` on the Markdown touched only, never on
+- [x] 8.6 `npx --yes prettier@3 --write` on the Markdown touched only, never on
       TypeScript or fixtures.
-- [ ] 8.7 Validate with
+- [x] 8.7 Validate with
       `npx --yes @fission-ai/openspec@1.3.1 validate nte-builtin-templates --strict`.
