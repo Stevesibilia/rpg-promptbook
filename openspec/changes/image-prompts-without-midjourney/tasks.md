@@ -14,7 +14,7 @@
 
 ## 3. Project package
 
-- [ ] 3.1 `settings.ts`: «Prompt immagini» in the adventure to-do defaults; tests updated.
+- [x] 3.1 `settings.ts`: «Prompt immagini» in the adventure to-do defaults; tests updated.
 
 ## 4. Web
 

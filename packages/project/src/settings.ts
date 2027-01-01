@@ -33,7 +33,7 @@ export function imageProviderOf(settings: unknown): ImageProvider {
 const adventureTodo = [
   'Scrivere le scene',
   'Schede dei PNG',
-  'Prompt Midjourney',
+  'Prompt immagini',
   'Immagini scelte',
   'Prompt Suno',
   'Brani scelti',
