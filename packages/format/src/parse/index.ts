@@ -32,6 +32,7 @@ export function parseAdventure(text: string, { template, systems = builtinSystem
     meta: readFrontMatter(ctx, yaml),
     sections: [],
     scenes: [],
+    challenges: [],
     sheets: [],
     pregenerated: null,
     revelations: [],
@@ -65,17 +66,18 @@ export function parseAdventure(text: string, { template, systems = builtinSystem
   resolveReferences(model);
 
   model.unplaced.sort((a, b) => a.range.start.offset - b.range.start.offset);
-  for (const item of model.unplaced) problems.push(unplacedProblem(item));
+  const challengeIds = new Set(model.challenges.map((c) => c.id));
+  for (const item of model.unplaced) problems.push(unplacedProblem(item, challengeIds));
   problems.push(...runChecks({ model, template, systems, source }));
   problems.sort((a, b) => a.range.start.offset - b.range.start.offset);
   return { model, problems };
 }
 
-function unplacedProblem(item: Unplaced): Problem {
+function unplacedProblem(item: Unplaced, challengeIds: ReadonlySet<string | null>): Problem {
   const firstLine = item.text.trim().split('\n')[0] ?? '';
   const excerpt = firstLine.length > 60 ? `${firstLine.slice(0, 60)}…` : firstLine;
   const where = item.sceneId
-    ? `in scene ${item.sceneId}`
+    ? `in ${challengeIds.has(item.sceneId) ? 'challenge' : 'scene'} ${item.sceneId}`
     : item.section
       ? `in section "${item.section}"`
       : 'before the first section';

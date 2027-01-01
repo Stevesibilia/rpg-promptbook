@@ -13,6 +13,7 @@ import { api, ApiError } from '../api.js';
 import { NEEDS_SERVER, NeedsServer } from '../desktop/NeedsServer.js';
 import { useOffline } from '../desktop/useDevice.js';
 import { Confirm } from '../ui/Confirm.js';
+import { challengePrefix } from '../editor/challenges.js';
 import { issueText } from './changes.js';
 import { checkDraft, draftReducer } from './draft.js';
 import { builtinBanner, kindLabels, latestVersions } from './list.js';
@@ -91,9 +92,9 @@ function Editor({ initial, builtin, settings }: { initial: Template; builtin: bo
     [valid, campaign, settings],
   );
   const marks = useMemo(() => previewMarks(text, base, valid), [text, base, valid]);
-  // The boxes and the scene id the preview styles with, the same object
+  // The boxes and the ids the preview styles with, the same object
   // while they stay, so the preview keeps its view while the user types.
-  const styleKey = valid.kind === 'adventure' ? JSON.stringify([valid.callouts, valid.ids.scene]) : '';
+  const styleKey = valid.kind === 'adventure' ? JSON.stringify([valid.callouts, valid.ids.scene, challengePrefix(valid)]) : '';
   const previewTemplate = useMemo<AdventureTemplate>(
     () => (valid.kind === 'adventure' ? valid : builtins.avventura),
     [styleKey],

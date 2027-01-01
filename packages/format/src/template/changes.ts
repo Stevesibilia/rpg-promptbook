@@ -1,6 +1,7 @@
 import type {
   AdventureTemplate,
   CalloutDefinition,
+  ChallengeFieldDefinition,
   MetaKeyDefinition,
   SceneFieldDefinition,
   SectionDefinition,
@@ -15,7 +16,7 @@ import { nightPartOf, scenePartOf, templateColumn, type PlacedPart } from './pla
 // values of what changed, as text.
 export interface TemplateChange {
   kind: 'added' | 'changed' | 'removed';
-  what: 'section' | 'field' | 'revelations' | 'box' | 'key' | 'limits' | 'name' | 'system';
+  what: 'section' | 'field' | 'challengeField' | 'revelations' | 'box' | 'key' | 'limits' | 'name' | 'system';
   label: string;
   before?: string;
   after?: string;
@@ -194,6 +195,29 @@ function fields(
   });
 }
 
+// Apart from the scene fields: a project's update rewrites the labels of
+// `field` changes in the scenes.
+function challengeFields(
+  from: readonly ChallengeFieldDefinition[],
+  to: readonly ChallengeFieldDefinition[],
+): TemplateChange[] {
+  const what = 'challengeField';
+  return diffList(from, to, {
+    what,
+    name: (f) => f.label,
+    keys: [(f) => f.role, (f) => f.label],
+    requirement: (f) => f.requirement,
+    ordered: true,
+    compare: (a, b) => {
+      const out: TemplateChange[] = [];
+      if (a.label !== b.label) out.push({ kind: 'changed', what, label: b.label, before: a.label, detail: 'renamed' });
+      if (a.requirement !== b.requirement) out.push(changed(what, b.label, 'requirement', a.requirement, b.requirement));
+      if (a.form !== b.form) out.push(changed(what, b.label, 'form', a.form, b.form));
+      return out;
+    },
+  });
+}
+
 const calloutType = (c: CalloutDefinition) => `[!${c.type}${c.meta ? `|${c.meta}` : ''}]`;
 const places = (c: CalloutDefinition) => c.allowedIn.join(', ');
 function count(c: CalloutDefinition): string {
@@ -263,7 +287,7 @@ function limits(from: AdventureTemplate, to: AdventureTemplate): TemplateChange[
 
 // The changes from one template to another, in the order the editor lists
 // them: name, game system, sections, the revelations list, scene fields,
-// boxes, front matter keys, limits and style. A column is compared as each
+// challenge fields, boxes, front matter keys, limits and style. A column is compared as each
 // template resolves it, so a stored default is no change. Items pair by uid, else by role, else by name (a box by
 // its type and meta). The parts the editor does not edit (ids, tables,
 // sheets, appendix, references) are not compared.
@@ -282,6 +306,7 @@ export function templateChanges(from: Template, to: Template): TemplateChange[] 
     out.push(...columnChange('revelations', label, columns, 'revelations', 'revelations'));
   }
   out.push(...fields(fromAdventure?.sceneFields ?? [], toAdventure?.sceneFields ?? [], columns));
+  out.push(...challengeFields(fromAdventure?.challengeFields ?? [], toAdventure?.challengeFields ?? []));
   out.push(...boxes(fromAdventure?.callouts ?? [], toAdventure?.callouts ?? []));
   out.push(...keys(from.meta, to.meta));
   if (fromAdventure && toAdventure) out.push(...limits(fromAdventure, toAdventure));

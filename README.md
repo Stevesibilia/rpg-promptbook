@@ -97,7 +97,8 @@ with five tabs:
 - **Scenes:** one row per scene of the appendix "Appendice: immagini e
   musica" at the end of the prep document, with its `visual:` and `mood:`
   lines; any number of image prompts per scene (one shot each), and one
-  Suno prompt (title, style, lyrics). A document without the appendix gets
+  Suno prompt (title, style, lyrics). A challenge, the second page unit a
+  document template can have, has a row like a scene. A document without the appendix gets
   one from the board's **Add the appendix**.
 - **General:** images and music for the whole adventure, tied to no scene:
   any number of named image prompts (an establishing shot, a cover) and
@@ -286,7 +287,7 @@ Settings → Connected apps lists every app you allowed, with its access and
 when it was last used. **Revoke** cuts it off at once; to use it again,
 connect it from claude.ai.
 
-Claude edits one section, scene, sheet or pregenerated character at a time, and only the text it has
+Claude edits one section, scene, challenge, sheet or pregenerated character at a time, and only the text it has
 read: whole with `replace_section`, or one passage with `edit_section`.
 `replace_sections` writes up to 20 of them in one call, all or none, and
 `move_section` moves a section before or after another; one out of the

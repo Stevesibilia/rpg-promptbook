@@ -44,7 +44,7 @@ export interface Hiding {
   restoreAll(keys: readonly string[]): void;
 }
 
-// Where a problem is: its scene, else its section or the front matter (a
+// Where a problem is: its scene or challenge, else its section or the front matter (a
 // sheet's problem is placed in its section, as in the mockup), and its line.
 function whereOf(items: readonly OutlineItem[], pos: number, line: number): string {
   let owner: OutlineItem | null = null;
@@ -52,7 +52,11 @@ function whereOf(items: readonly OutlineItem[], pos: number, line: number): stri
     if (item.kind === 'sheet' || item.kind === 'pregenerated' || item.kind === 'character') continue;
     if (item.from <= pos && pos <= item.to && (!owner || item.depth >= owner.depth)) owner = item;
   }
-  const place = owner ? (owner.kind === 'scene' ? (owner.id ?? owner.name) : owner.place) : null;
+  const place = owner
+    ? owner.kind === 'scene' || owner.kind === 'challenge'
+      ? (owner.id ?? owner.name)
+      : owner.place
+    : null;
   return place ? `${place} · line ${line}` : `Line ${line}`;
 }
 

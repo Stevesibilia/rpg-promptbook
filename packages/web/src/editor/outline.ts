@@ -14,10 +14,10 @@ export interface OutlineItem {
   // index among the headings.
   index: number;
   // 0 for front matter, sections and campaign ## headings; 1 for scenes,
-  // sheets, the pregenerated block and campaign ### headings; 2 for the
+  // challenges, sheets, the pregenerated block and campaign ### headings; 2 for the
   // pregenerated characters.
   depth: 0 | 1 | 2;
-  // The scene id ("S1"), shown apart from the name.
+  // The id of a scene or a challenge ("S1"), shown apart from the name.
   id: string | null;
   // What the outline shows.
   name: string;
@@ -30,7 +30,7 @@ export interface OutlineItem {
   // The shown problems that start in this item and not in one of its
   // children.
   badge: { count: number; severity: Severity } | null;
-  // Scenes only: they can be moved.
+  // Scenes only: they can be moved (challenge-pages design decision D9).
   movable: boolean;
 }
 
@@ -61,6 +61,7 @@ function fromAnalysis(analysis: Analysis, hidden: HiddenState): OutlineItem[] {
   const { result, places, spots } = analysis;
   const model: Model = result!.model;
   const scenesSection = model.sections.findIndex((s) => s.role === 'scenes');
+  const challengesSection = model.sections.findIndex((s) => s.role === 'challenges');
   const sheetsSection = model.sections.findIndex((s) => s.role === 'sheets');
   const of = (kind: Place['kind']) => places.filter((p) => p.kind === kind);
 
@@ -94,9 +95,9 @@ function fromAnalysis(analysis: Analysis, hidden: HiddenState): OutlineItem[] {
     ].sort((a, b) => a.from - b.from);
   };
 
-  const scenes = () =>
-    of('scene').map((place) => {
-      const { id, title, heading } = model.scenes[place.index]!;
+  const units = (kind: 'scene' | 'challenge', list: Model['scenes']) =>
+    of(kind).map((place) => {
+      const { id, title, heading } = list[place.index]!;
       return item(place, 1, { id, name: id ? title : heading, place: id ? `${id} · ${title}` : title });
     });
 
@@ -105,7 +106,8 @@ function fromAnalysis(analysis: Analysis, hidden: HiddenState): OutlineItem[] {
   for (const place of of('section')) {
     const section = model.sections[place.index]!;
     items.push(item(place, 0, { id: null, name: section.heading, place: section.name ?? section.heading }));
-    if (place.index === scenesSection) items.push(...scenes());
+    if (place.index === scenesSection) items.push(...units('scene', model.scenes));
+    if (place.index === challengesSection) items.push(...units('challenge', model.challenges));
     if (place.index === sheetsSection) items.push(...sheets());
   }
 
@@ -187,8 +189,8 @@ function fromHeadings(state: EditorState): OutlineItem[] {
   return items;
 }
 
-// The item holding the cursor, ends included: the scene, else the front
-// matter or the section; for a campaign the last heading before it. The
+// The item holding the cursor, ends included: the scene or the challenge,
+// else the front matter or the section; for a campaign the last heading before it. The
 // blank lines between two items belong to neither.
 export function currentItem(state: EditorState, pos = state.selection.main.head): OutlineItem | null {
   return deepest(outlineOf(state), (item) => item.from <= pos && pos <= item.to);

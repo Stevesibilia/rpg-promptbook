@@ -36,8 +36,8 @@ export function useTemplates(): TemplatesValue {
 
 // The template a project's document is read with (template-editor design
 // decisions 4 and 13): its recorded one among the account's and the
-// built-ins, else its kind's built-in, then `missing` once the list has been
-// read. `template` is the adventure template the editor's analysis, preview
+// built-ins, else its kind's built-in: `pending` until the list has been read,
+// `missing` after. `template` is the adventure template the editor's analysis, preview
 // and syntax use (the built-in adventure's for a campaign); `document` the
 // project's own, a campaign's campaign template, which the PDF prints with
 // (campaign-pdf design decision 10). Each the same object while its id and
@@ -46,6 +46,7 @@ export function useTemplates(): TemplatesValue {
 export function useProjectTemplate(meta: Pick<ProjectMeta, 'category' | 'template'>): {
   template: AdventureTemplate;
   document: Template;
+  pending: boolean;
   missing: boolean;
 } {
   const { templates, loaded, missing: ask } = useTemplates();
@@ -58,10 +59,12 @@ export function useProjectTemplate(meta: Pick<ProjectMeta, 'category' | 'templat
   // Kept by their keys alone: the keys say when they change.
   const template = useMemo(() => resolved, [key]);
   const document = useMemo(() => resolvedDocument, [documentKey]);
-  const missing = loaded && (document.id !== id || document.version !== version);
+  const other = document.id !== id || document.version !== version;
+  const pending = !loaded && other;
+  const missing = loaded && other;
   // Saved elsewhere since the list was read: read it again, once.
   useEffect(() => {
     if (missing) ask(`${id}@${version}`);
   }, [missing, ask, id, version]);
-  return { template, document, missing };
+  return { template, document, pending, missing };
 }

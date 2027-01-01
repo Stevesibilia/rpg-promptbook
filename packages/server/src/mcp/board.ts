@@ -271,7 +271,7 @@ function fromAtelier(error: unknown): unknown {
 export function registerBoardTools({ tool, projectOf, docOf, write, templates, caller, starter, schemas }: ToolKit): void {
   const { projectId, requiredText, text } = schemas;
   const promptId = requiredText(64).describe('The image prompt’s id as get_board gives it.');
-  const sceneId = requiredText(64).describe('The scene’s id as get_board gives it, such as S3.');
+  const sceneId = requiredText(64).describe('The scene’s or the challenge’s id as get_board gives it, such as S3.');
   const name = requiredText(LIMITS.name).pipe(oneLine);
   const prompt = requiredText(LIMITS.imagePrompt);
   const musicId = requiredText(64).describe('The General music prompt’s id as get_board gives it.');
@@ -288,9 +288,9 @@ export function registerBoardTools({ tool, projectOf, docOf, write, templates, c
 
   tool(
     'get_board',
-    'The project’s images and music board. Image prompts come in five categories: Scenes (any number per scene of the appendix, with its visual: and mood: lines), General (images of the whole adventure or campaign, under general.images), PCs, NPCs and Handouts (a name and a prompt each). ' +
+    'The project’s images and music board. Image prompts come in five categories: Scenes (any number per scene or challenge of the appendix, with its visual: and mood: lines), General (images of the whole adventure or campaign, under general.images), PCs, NPCs and Handouts (a name and a prompt each). ' +
       'Each image prompt has its id, number, text, who wrote it and when, status (wanted, received, chosen), image count and chosen file; each scene has its Suno music prompt and status; general.music lists the General music prompts (a main theme, combat, ambience), each with its id, title, style, lyrics, who wrote it and when, status, track count and chosen track. ' +
-      'outsideAppendix lists scene prompts whose scene has no appendix row: kept, not shown. duplicateTitles lists the music titles used twice, in scenes or General. Read it before writing prompts. ' +
+      'A challenge with an appendix row is one of the scenes here, under its own id. outsideAppendix lists scene prompts whose scene has no appendix row: kept, not shown. duplicateTitles lists the music titles used twice, in scenes or General. Read it before writing prompts. ' +
       'imageRules gives the rules for writing image prompts, the same for every account. ' +
       'A campaign has no scenes: scenes is empty. For the style of a campaign’s images and music, read its document.',
     { title: 'Get the board', readOnly: true, idempotent: true },
@@ -305,7 +305,7 @@ export function registerBoardTools({ tool, projectOf, docOf, write, templates, c
 
   tool(
     'set_scene_prompts',
-    `Write one scene’s first image prompt, its music prompt, or both. Adventures and one-shots only. Image: one prompt from the scene’s visual: line. ${IMAGE_RULES_POINTER} It replaces the text of the scene’s prompt 1, creating it when the scene has none; add more shots with add_image_prompt. ` +
+    `Write the first image prompt of one scene or challenge, its music prompt, or both. Adventures and one-shots only. Image: one prompt from the scene’s visual: line. ${IMAGE_RULES_POINTER} It replaces the text of the scene’s prompt 1, creating it when the scene has none; add more shots with add_image_prompt. ` +
       `Music: from the mood: line. ${SUNO_RULES} ` +
       'Send image, music or both; the half you leave out is kept. The user can edit any of it by hand.',
     { title: 'Write a scene’s prompts', readOnly: false, idempotent: true },
@@ -343,13 +343,13 @@ export function registerBoardTools({ tool, projectOf, docOf, write, templates, c
 
   tool(
     'add_image_prompt',
-    'Add an image prompt. Scenes (adventures and one-shots only): any number per scene of the appendix, each a different shot. General (images of the whole adventure or campaign: establishing shots, a cover), PCs, NPCs, Handouts: project-wide, a name and a prompt. ' +
+    'Add an image prompt. Scenes (adventures and one-shots only): any number per scene or challenge of the appendix, each a different shot. General (images of the whole adventure or campaign: establishing shots, a cover), PCs, NPCs, Handouts: project-wide, a name and a prompt. ' +
       `${IMAGE_RULES_POINTER} Read get_board first, so the new prompt does not repeat one that is there.`,
     { title: 'Add an image prompt', readOnly: false, idempotent: false },
     {
       projectId,
       category: z.enum(imageCategories).describe('scene, general, pc, npc or handout.'),
-      sceneId: sceneId.optional().describe('For a scene prompt only: the scene’s id as get_board gives it.'),
+      sceneId: sceneId.optional().describe('For a scene prompt only: the scene’s or the challenge’s id as get_board gives it.'),
       name: name.optional().describe('For a general, pc, npc or handout prompt only: who or what it shows.'),
       prompt,
     },

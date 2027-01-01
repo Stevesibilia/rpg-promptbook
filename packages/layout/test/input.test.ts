@@ -735,7 +735,7 @@ describe('the order of the pieces', () => {
   });
 
   it('keeps the opening first, and the night on an empty cover only when it follows it', () => {
-    expect(kinds(inOrder(['npcs', 'synopsis', 'scenes']))).toEqual(['opening', 'page', 'npcs', 'scenes']);
+    expect(kinds(inOrder(['npcs', 'synopsis', 'scenes']))).toEqual(['opening', 'npcs', 'scenes']);
     expect(inOrder(['overview', 'scenes']).pieces[1]!.part!.newPage).toBe(false);
     const after = inOrder(['npcs', 'overview', 'scenes', 'sheets']);
     expect(kinds(after)).toEqual(['opening', 'npcs', 'night', 'scenes', 'page', 'sheets']);

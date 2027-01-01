@@ -24,13 +24,19 @@ export const readAloudAfter = (template: AdventureTemplate): string | undefined 
 // The template has no data for the reactions table's second header yet
 // (design decision 8); the starting document writes the same one.
 import { REACTIONS_THEN } from 'promptbook-project';
+import { challengePrefix } from './challenges.js';
 export { REACTIONS_THEN };
 
+// What holds the cursor: a scene, or a challenge (challenge-pages design
+// decision D9).
+export type UnitKind = 'scene' | 'challenge';
+
 export type Insert =
-  // A missing scene field, in template order.
-  | { kind: 'field'; label: string }
+  // A missing field of a scene or a challenge, in template order; `unit` is
+  // the scene when left out.
+  | { kind: 'field'; label: string; unit?: UnitKind }
   // The read-aloud row of This scene: the box in its template slot.
-  | { kind: 'readAloud' }
+  | { kind: 'readAloud'; unit?: UnitKind }
   // A callout as its own block after the cursor's block.
   | { kind: 'callout'; callout: CalloutDefinition }
   // The references marker, at the cursor on its own line.
@@ -39,6 +45,9 @@ export type Insert =
   | { kind: 'reactions' }
   // A new scene heading with the next free number, at the cursor's line.
   | { kind: 'scene' }
+  // A new challenge heading with the next free number and the fields a
+  // challenge needs, at the cursor's line.
+  | { kind: 'challenge' }
   // A sheet of a kind of the project's game system, under «Schede».
   | { kind: 'sheet'; sheetKind: SheetKindDefinition };
 
@@ -62,9 +71,14 @@ export interface Placed {
   complete?: 'sheets';
 }
 
-// The scene holding `pos`, from its heading to the end of its content.
-export function sceneAt(model: Model, pos: number): number {
-  return model.scenes.findIndex((s) => s.headingRange.start.offset <= pos && pos <= s.range.end.offset);
+// The scene or the challenge holding `pos`, from its heading to the end of its
+// content.
+export function unitAt(model: Model, pos: number): { kind: UnitKind; unit: Scene } | null {
+  const holds = (s: Scene) => s.headingRange.start.offset <= pos && pos <= s.range.end.offset;
+  const scene = model.scenes.find(holds);
+  if (scene) return { kind: 'scene', unit: scene };
+  const challenge = model.challenges.find(holds);
+  return challenge ? { kind: 'challenge', unit: challenge } : null;
 }
 
 // What an insert writes, and where in it the cursor goes.
@@ -72,6 +86,7 @@ export function insertText(what: Insert, template: AdventureTemplate, model?: Mo
   const end = (text: string) => ({ text, cursor: text.length });
   switch (what.kind) {
     case 'field': {
+      if (what.unit === 'challenge') return end(challengeField(template, what.label));
       const field = template.sceneFields.find((f) => f.label === what.label);
       if (field?.form !== 'block') return end(`**${what.label}:** `);
       // A block field the scene page places carries the template's column
@@ -81,7 +96,7 @@ export function insertText(what: Insert, template: AdventureTemplate, model?: Mo
       return end(`**${what.label}**${mark}\n\n- `);
     }
     case 'readAloud': {
-      const callout = readAloudOf(template);
+      const callout = readAloudOf(template, what.unit);
       return callout ? insertText({ kind: 'callout', callout }, template) : end('');
     }
     case 'callout': {
@@ -98,9 +113,21 @@ export function insertText(what: Insert, template: AdventureTemplate, model?: Mo
     }
     case 'scene':
       return end(`### ${template.ids.scene}${model ? nextSceneNumber(model, template) : 1}. `);
+    case 'challenge': {
+      const heading = `### ${challengePrefix(template) ?? ''}${model ? nextChallengeNumber(model, template) : 1}. `;
+      const fields = (template.challengeFields ?? []).filter((f) => f.requirement !== 'optional');
+      return { text: [heading, ...fields.map((f) => challengeField(template, f.label))].join('\n\n'), cursor: heading.length };
+    }
     case 'sheet':
       return { text: sheetText(what.sheetKind, template), cursor: '### '.length };
   }
+}
+
+// An empty challenge field. It takes no column mark: a mark does nothing in a
+// challenge (challenge-pages design decision D4).
+function challengeField(template: AdventureTemplate, label: string): string {
+  const field = template.challengeFields?.find((f) => f.label === label);
+  return field?.form === 'block' ? `**${label}**\n\n- ` : `**${label}:** `;
 }
 
 // A sheet of a kind (design D9): the heading to name, the type key, then the
@@ -113,16 +140,22 @@ export function sheetText(kind: SheetKindDefinition, template: AdventureTemplate
 }
 
 // The template's read-aloud box; a template may have none (template-editor
-// design decision 12).
-export function readAloudOf(template: AdventureTemplate): CalloutDefinition | undefined {
-  return template.callouts.find((c) => c.role === 'readAloud');
+// design decision 12). In a challenge, the one allowed there.
+export function readAloudOf(template: AdventureTemplate, unit: UnitKind = 'scene'): CalloutDefinition | undefined {
+  return template.callouts.find((c) => c.role === 'readAloud' && (unit === 'scene' || c.allowedIn.includes(unit)));
 }
 
 // One more than the highest scene number in use.
-export function nextSceneNumber(model: Model, template: AdventureTemplate): number {
-  const prefix = template.ids.scene;
+export const nextSceneNumber = (model: Model, template: AdventureTemplate): number =>
+  nextNumber(model.scenes, template.ids.scene);
+
+// One more than the highest challenge number in use.
+export const nextChallengeNumber = (model: Model, template: AdventureTemplate): number =>
+  nextNumber(model.challenges, challengePrefix(template) ?? '');
+
+function nextNumber(units: readonly Scene[], prefix: string): number {
   let highest = 0;
-  for (const { id } of model.scenes) {
+  for (const { id } of units) {
     if (!id?.startsWith(prefix)) continue;
     const n = Number(id.slice(prefix.length));
     if (Number.isInteger(n) && n > highest) highest = n;
@@ -130,12 +163,17 @@ export function nextSceneNumber(model: Model, template: AdventureTemplate): numb
   return highest + 1;
 }
 
-// Where an insert goes and what it writes; null when it needs a scene and
-// the cursor is in none.
+// Where an insert goes and what it writes; null when it needs a scene or a
+// challenge and the cursor is in none, and for a challenge's insert outside
+// the challenges.
 export function placeInsert(what: Insert, ctx: InsertContext): Placed | null {
   const { text, model, template, pos, at } = ctx;
   // Nothing to write for a box the template does not have.
-  if (what.kind === 'readAloud' && !readAloudOf(template)) return null;
+  if (what.kind === 'readAloud' && !readAloudOf(template, what.unit)) return null;
+  // Listed from an older analysis, the challenge or its section may be gone.
+  if (what.kind === 'challenge' && !inChallenges(model, template, pos)) return null;
+  const held = unitAt(model, pos);
+  if ((what.kind === 'field' || what.kind === 'readAloud') && what.unit === 'challenge' && held?.kind !== 'challenge') return null;
   const { text: block, cursor } = insertText(what, template, model);
   const lines = linesOf(text);
 
@@ -147,10 +185,13 @@ export function placeInsert(what: Insert, ctx: InsertContext): Placed | null {
   switch (what.kind) {
     case 'field':
     case 'readAloud': {
-      const index = sceneAt(model, pos);
-      if (index < 0) return null;
-      const anchor = slotAnchor(model.scenes[index]!, template, what.kind === 'field' ? what.label : null);
-      return finish(text, after(lines, anchor), block, cursor, what);
+      if (!held || held.kind !== (what.unit ?? 'scene')) return null;
+      const label = what.kind === 'field' ? what.label : null;
+      const gap =
+        held.kind === 'challenge'
+          ? challengeGap(lines, held.unit, template, label)
+          : after(lines, slotAnchor(held.unit, template, label));
+      return finish(text, gap, block, cursor, what);
     }
     case 'callout':
     case 'reactions':
@@ -171,7 +212,8 @@ export function placeInsert(what: Insert, ctx: InsertContext): Placed | null {
         complete: 'sheets',
       };
     }
-    case 'scene': {
+    case 'scene':
+    case 'challenge': {
       const line = lines.at(pos);
       return finish(text, around(lines, line.from, line.to), block, cursor, what);
     }
@@ -207,6 +249,29 @@ function slotAnchor(scene: Scene, template: AdventureTemplate, label: string | n
     if (end !== null) return end;
   }
   return scene.headingRange.end.offset;
+}
+
+// Whether `pos` is in the section with the role challenges.
+function inChallenges(model: Model, template: AdventureTemplate, pos: number): boolean {
+  if (challengePrefix(template) === null) return false;
+  const section = model.sections.find((s) => s.role === 'challenges');
+  return !!section && section.headingRange.start.offset <= pos && pos <= section.range.end.offset;
+}
+
+// Where a missing field of a challenge goes: the end of the last present one
+// that comes before it in the template. Without one it goes before the first
+// field, after what opens the challenge: a field takes whatever follows it up
+// to the next label, so written any higher it would take text that is not its
+// own. The read-aloud box (`null`) goes first, after the heading.
+function challengeGap(lines: Lines, challenge: Scene, template: AdventureTemplate, label: string | null): Gap {
+  if (label === null) return after(lines, challenge.headingRange.end.offset);
+  const order = (template.challengeFields ?? []).map((f) => f.label);
+  for (const earlier of order.slice(0, Math.max(0, order.indexOf(label))).reverse()) {
+    const field = challenge.fields.find((f) => f.label === earlier);
+    if (field) return after(lines, field.range.end.offset);
+  }
+  const first = challenge.fields[0];
+  return first ? before(lines, first.range.start.offset) : after(lines, challenge.range.end.offset);
 }
 
 interface Line {
@@ -264,6 +329,14 @@ function after(lines: Lines, pos: number): Gap {
   let next = n + 1;
   while (next < lines.count && lines.line(next).blank) next++;
   return { before: lines.line(n).to, after: next < lines.count ? lines.line(next).from : lines.length };
+}
+
+// The gap before the line holding `pos`.
+function before(lines: Lines, pos: number): Gap {
+  const n = lines.indexAt(pos);
+  let previous = n - 1;
+  while (previous >= 0 && lines.line(previous).blank) previous--;
+  return { before: previous >= 0 ? lines.line(previous).to : 0, after: lines.line(n).from };
 }
 
 // The gap after the cursor's block, the run of non-blank lines holding it;

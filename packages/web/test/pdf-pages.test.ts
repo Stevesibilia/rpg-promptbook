@@ -68,6 +68,11 @@ describe('the thumbnails', () => {
     expect(pageLabels(positions, 7)).toEqual(['Cover', 'Inizio', 'Inizio', 'S1', 'S1', 'S2', 'Schede']);
   });
 
+  it('name a challenge by its id, like a scene', () => {
+    const positions = [at('scene', 2, 'L5'), at('scene-end', 2), at('scene', 3, 'S1'), at('scene-end', 4), at('scene', 5, 'S2')];
+    expect(pageLabels(positions, 5)).toEqual(['', 'L5', 'S1', 'S1', 'S2']);
+  });
+
   it('mark the pages a layout check is about', () => {
     const check = { message: '', where: '', sceneId: 'S2' };
     expect([...checkedPages([{ ...check, page: 7 }, { ...check, page: 10 }])]).toEqual([7, 10]);

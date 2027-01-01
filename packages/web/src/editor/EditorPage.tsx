@@ -69,7 +69,7 @@ export function EditorPage({ doc }: { doc: Y.Doc }) {
   // decision 4); a campaign is never parsed by the editor, and its preview and
   // syntax use the built-in adventure's (`template`). The PDF prints with the
   // project's own (`document`), a campaign's campaign template.
-  const { template, document: documentTemplate, missing: templateMissing } = useProjectTemplate(meta);
+  const { template, document: documentTemplate, pending: templatePending, missing: templateMissing } = useProjectTemplate(meta);
 
   const [outline, setOutline] = usePanel(OUTLINE_KEY);
   const [inspector, setInspector] = usePanel(INSPECTOR_KEY);
@@ -291,13 +291,14 @@ export function EditorPage({ doc }: { doc: Y.Doc }) {
   };
 
   // `?scene=S3` (asset-board design decision 12): once the first analysis is
-  // in, the cursor goes to that scene's heading as the outline's jump puts
-  // it, and the parameter is dropped. An unknown id leaves the document at
-  // the top.
+  // in, the cursor goes to the heading of the scene or the challenge with that
+  // id as the outline's jump puts it, and the parameter is dropped. An unknown id leaves the document at
+  // the top. Not before the project's own template is in: read with the
+  // built-in, the document may have no such scene or challenge.
   const [search, setSearch] = useSearchParams();
   const scene = search.get('scene');
   useEffect(() => {
-    if (!scene || !view) return;
+    if (!scene || !view || templatePending) return;
     const drop = () =>
       setSearch(
         (params) => {
@@ -315,7 +316,7 @@ export function EditorPage({ doc }: { doc: Y.Doc }) {
       if (analysis?.checked && !analysis.result) return false;
       done = true;
       const item = analysis?.checked
-        ? outlineOf(view.state).find((i) => i.kind === 'scene' && i.id === scene)
+        ? outlineOf(view.state).find((i) => (i.kind === 'scene' || i.kind === 'challenge') && i.id === scene)
         : undefined;
       if (item) jumpTo(view, item.head);
       drop();
@@ -330,7 +331,7 @@ export function EditorPage({ doc }: { doc: Y.Doc }) {
       done = true;
       off();
     };
-  }, [scene, view, updates, setSearch]);
+  }, [scene, view, templatePending, updates, setSearch]);
 
   // Read once, when the editor's view is created.
   const extensions = useMemo(

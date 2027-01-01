@@ -9,6 +9,7 @@ import {
   type Requirement,
   type SystemDefinition,
 } from 'promptbook-format';
+import { challengePrefix } from './challenges.js';
 import { REACTIONS_THEN } from './inserts.js';
 
 // The syntax sheet's data (design decision 10), generated from the template
@@ -40,6 +41,7 @@ const titles: Record<CalloutDefinition['title'], string> = {
 
 function placeName(place: Place, template: AdventureTemplate): string {
   if (place === 'scene') return 'scenes';
+  if (place === 'challenge') return 'challenges';
   if (place === 'sheet') return 'sheets';
   if (place === 'anySection') return 'any section';
   return template.sections.find((s) => s.role === place)?.name ?? place;
@@ -149,7 +151,9 @@ function columnGroup(template: AdventureTemplate): SyntaxGroup {
 
 export function syntaxOf(template: AdventureTemplate, system?: SystemDefinition): SyntaxGroup[] {
   const scenes = template.sections.find((s) => s.role === 'scenes');
+  const challenges = template.sections.find((s) => s.role === 'challenges');
   const sheets = template.sections.find((s) => s.role === 'sheets');
+  const prefix = challengePrefix(template);
   return [
     {
       title: 'Front matter',
@@ -178,6 +182,19 @@ export function syntaxOf(template: AdventureTemplate, system?: SystemDefinition)
         note: f.climax ? 'climax scene' : '',
       })),
     },
+    ...(challenges && prefix !== null
+      ? [
+          {
+            title: `Challenge fields, in this order (under ### ${prefix}1. Title in «${challenges.name}»)`,
+            rows: (template.challengeFields ?? []).map((f) => ({
+              syntax: f.form === 'inline' ? `**${f.label}:** …` : `**${f.label}**, then text, lists or tables`,
+              name: f.label,
+              requirement: f.requirement,
+              note: '',
+            })),
+          },
+        ]
+      : []),
     columnGroup(template),
     {
       title: 'Callouts',
@@ -204,6 +221,16 @@ export function syntaxOf(template: AdventureTemplate, system?: SystemDefinition)
           requirement: null,
           note: `a sheet's name${sheets ? ` in «${sheets.name}»` : ''}`,
         },
+        ...(prefix === null
+          ? []
+          : [
+              {
+                syntax: `${template.references.marker} ${prefix}1`,
+                name: 'Challenge reference',
+                requirement: null,
+                note: `a challenge's id, or several: ${prefix}1, ${prefix}3`,
+              },
+            ]),
         {
           syntax: `| ${template.tables.reactions.firstHeader}… | ${REACTIONS_THEN} |`,
           name: 'Reactions table',
@@ -222,6 +249,16 @@ export function syntaxOf(template: AdventureTemplate, system?: SystemDefinition)
           requirement: null,
           note: 'never renumbered: references use it',
         },
+        ...(prefix === null
+          ? []
+          : [
+              {
+                syntax: `### ${prefix}1. Title`,
+                name: 'Challenge',
+                requirement: null,
+                note: 'never renumbered: references use it',
+              },
+            ]),
         {
           syntax: `- **${template.ids.revelation}1.** … (${template.ids.clue}1, ${template.ids.clue}2)`,
           name: 'Revelation',

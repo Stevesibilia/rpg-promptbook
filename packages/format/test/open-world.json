@@ -1,0 +1,90 @@
+{
+  "id": "open-world",
+  "version": 1,
+  "name": "Open world Not the End",
+  "kind": "adventure",
+  "system": "Not the End",
+  "ids": { "scene": "L", "revelation": "R", "clue": "I", "challenge": "S" },
+  "units": { "scene": "Luogo", "challenge": "Sfida" },
+  "sections": [
+    { "name": "Voce d'apertura", "requirement": "optional" },
+    { "name": "Dettagli dell'indagine", "requirement": "optional" },
+    { "name": "Contesto", "requirement": "optional" },
+    { "name": "PNG: moventi e scopi", "requirement": "optional", "role": "npcs" },
+    { "name": "Se nessuno interviene", "requirement": "optional" },
+    { "name": "Rivelazioni e colpi di scena", "requirement": "optional" },
+    { "name": "Punti di partenza", "requirement": "optional" },
+    { "name": "Luoghi", "requirement": "required", "role": "scenes" },
+    { "name": "Sfide", "requirement": "optional", "role": "challenges" },
+    { "name": "Come può finire", "requirement": "optional" },
+    { "name": "Tratti, risorse e nomi suggeriti", "requirement": "optional" },
+    { "name": "Storico e inventato", "requirement": "optional" },
+    { "name": "Schede", "requirement": "optional", "role": "sheets" },
+    {
+      "name": "Appendice",
+      "heading": "Appendice: immagini e musica",
+      "requirement": "optional",
+      "role": "appendix"
+    }
+  ],
+  "sceneFields": [
+    { "label": "Che posto è", "form": "inline", "requirement": "required", "climax": false, "role": "place" },
+    { "label": "In gioco", "form": "inline", "requirement": "required", "climax": false, "role": "inPlay" },
+    { "label": "Chi c'è", "form": "block", "requirement": "optional", "climax": false, "role": "cast" },
+    { "label": "Cosa si può scoprire", "form": "block", "requirement": "optional", "climax": false, "role": "clues" },
+    { "label": "Come cambia nel tempo", "form": "block", "requirement": "optional", "climax": false, "role": "happens" }
+  ],
+  "challengeFields": [
+    { "label": "Dove", "form": "inline", "requirement": "required", "role": "where" },
+    { "label": "Difficoltà e pericolo delle prove", "form": "block", "requirement": "recommended", "role": "tests" },
+    { "label": "Possibili sventure", "form": "inline", "requirement": "optional" },
+    { "label": "Possibili complicazioni", "form": "block", "requirement": "optional" },
+    { "label": "Approfondimenti", "form": "block", "requirement": "optional" }
+  ],
+  "callouts": [
+    {
+      "type": "leggi",
+      "role": "readAloud",
+      "column": "main",
+      "label": "Da leggere",
+      "title": "none",
+      "allowedIn": ["scene", "challenge"],
+      "perPlace": { "min": 1, "max": null }
+    },
+    {
+      "type": "documento",
+      "role": "handout",
+      "column": "main",
+      "label": "Documento da consegnare",
+      "title": "expected",
+      "allowedIn": ["scene"],
+      "perPlace": { "min": 0, "max": null }
+    },
+    {
+      "type": "riquadro",
+      "role": "box",
+      "column": "main",
+      "label": "Riquadro",
+      "title": "optional",
+      "allowedIn": ["scene", "anySection"],
+      "perPlace": { "min": 0, "max": null }
+    },
+    {
+      "type": "riquadro",
+      "meta": "laterale",
+      "role": "box",
+      "column": "side",
+      "label": "Riquadro laterale",
+      "title": "optional",
+      "allowedIn": ["scene", "challenge", "anySection"],
+      "perPlace": { "min": 0, "max": null }
+    }
+  ],
+  "references": { "marker": "→ Sfide:" },
+  "tables": {
+    "reactions": { "firstHeader": "Se i PG", "requirement": "optional" },
+    "sceneMap": { "id": "#" },
+    "tracker": { "id": "ID", "text": "Indizio", "revelations": "Rivelazione", "scenes": "Dove", "done": "✓" },
+    "npcs": { "name": "PNG" }
+  }
+}

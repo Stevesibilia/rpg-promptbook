@@ -316,15 +316,15 @@ const SECTION_CHANGED = () =>
   );
 
 // The text with Claude's edit taken back: the target's text before the edit
-// in place of the target, or, for an added scene, the scene and the blank
-// lines before it removed. Refuses when the target no longer reads as
+// in place of the target, or, for an added scene or challenge, it and the
+// blank lines before it removed. Refuses when the target no longer reads as
 // Claude left it.
 function undoneText(text: string, template: Template, edit: ClaudeEdit): string {
   const found = findTarget(text, template, edit.target!);
   if (!found.ok) throw SECTION_CHANGED();
   const { from, to } = found.target;
   if (textHash(text.slice(from, to)) !== edit.after_hash) throw SECTION_CHANGED();
-  if (edit.tool === 'add_scene') return text.slice(0, from).replace(/(?:\r?\n[ \t]*)+$/, '') + text.slice(to);
+  if (edit.tool === 'add_scene' || edit.tool === 'add_challenge') return text.slice(0, from).replace(/(?:\r?\n[ \t]*)+$/, '') + text.slice(to);
   return text.slice(0, from) + edit.before_section! + text.slice(to);
 }
 

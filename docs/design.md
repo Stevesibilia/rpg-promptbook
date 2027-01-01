@@ -120,9 +120,17 @@ text and Sabaoth gets no threat box.
   document made before has none: the palette command «Write column marks»
   (#65) writes every missing mark from the template in one undo step, and the
   template update dialog writes them by default.
+- **Challenges** (#82, the OpenSpec change `challenge-pages`): a template can
+  give one section the role `challenges` («Sfide»), with its own id prefix, its
+  own field list and the word its page headers print. Each `### S1. Name` under
+  it is a challenge: bold labels are its fields, and the paragraphs, lists and
+  tables after a label belong to it. «→ Sfide: S1, S3» refers to challenges by
+  id. Each one prints on its own page, with its edge tab, and has a row in the
+  appendix and on the board. Its checks are advice. A template without the
+  role works as before.
 - **Closed, validated grammar:** sections, scene fields and callout types come
   from a closed list. Scenes keep `### S1. Name`, which gives each scene a
-  stable id. Threat sheets get separate keys (Grado, Natura, Ferite,
+  stable id. A template can add challenges, a second page unit (below). Threat sheets get separate keys (Grado, Natura, Ferite,
   Afflizioni, …) instead of prose. The parser never guesses: anything it
   cannot place is an error or a warning in the editor, and nothing is dropped
   (unknown field, `→ Schede:` that points nowhere, a grade that disagrees with
@@ -218,8 +226,9 @@ The main use is editing, so the editor takes most of the screen:
 - **Rail** (left edge, icons): Projects, Document, Inspiration, Research,
   Brainstorm log, History; Settings at the bottom. The project entries are
   off while no project is open. Images and music joins with the asset board.
-- **Outline** (left, collapsible, ⌘1): sections, scenes, sheets and the
-  pregenerated characters from the headings, with error and warning badges; drag to reorder scenes.
+- **Outline** (left, collapsible, ⌘1): sections, scenes, challenges, sheets and
+  the pregenerated characters from the headings, with error and warning badges;
+  drag to reorder scenes (challenges do not move).
 - **Editor** (centre, ~70 characters wide): Markdown source with live preview.
   Markers (`**`, `###`, `> [!leggi]`) show only on the line being edited;
   callouts show as coloured boxes; problems get a margin dot and a squiggle
@@ -230,7 +239,9 @@ The main use is editing, so the editor takes most of the screen:
     ticked or missing, with insert buttons, plus buttons for read-aloud,
     handout, box, side box, sheet reference, reactions table. This replaces a
     static recap of the template rules; the full syntax is one key away (⌘/),
-    and `/` at the start of a line inserts.
+    and `/` at the start of a line inserts. With the cursor in a challenge it
+    is **This challenge**, with the template's challenge fields; the `/` menu
+    offers «New challenge» there and under its section.
   - **Checks:** errors and warnings for the whole document; click to jump.
     A problem can be dismissed or snoozed for a day or a week, and is then
     listed under **Hidden** with Restore; hidden problems are stored in the
@@ -371,8 +382,8 @@ README says how to connect it.
   `save_template_version`; a row is named by its uid or name, never by its
   position, and a key the schema would drop is refused. A minimum of 0 clues
   or scenes per revelation turns that check off.
-- **Section-scoped edits:** Claude replaces one section, scene or sheet, or
-  adds a scene. The edit carries the hash of the text Claude read, so text
+- **Section-scoped edits:** Claude replaces one section, scene, challenge or
+  sheet, or adds a scene or a challenge (`add_challenge`). The edit carries the hash of the text Claude read, so text
   the user changed in between is never overwritten. Checks never refuse an
   edit (#27): the result reports the errors and warnings before and after
   and the problems in the edited text, as information. Problems the user
@@ -593,7 +604,7 @@ WeasyPrint 13 pages (today), Chromium + Paged.js 14, Chromium + Vivliostyle
   and from the editor's palette and `licenza:` line; free text still works.
 
 Target: the same
-structure as today (one page per scene, same tabs, footers and references),
+structure as today (one page per scene and per challenge, same tabs, footers and references),
 not the same page breaks as WeasyPrint.
 
 **Built in the browser first** (2026-10-19, #20): the owner moved the PDF

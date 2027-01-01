@@ -19,11 +19,14 @@ export {
   type EngineAssets,
 } from './engine.js';
 export {
+  challengeLabel,
   defaultLayoutOptions,
   sheetLabel,
   toLayoutInput,
   type LayoutBlock,
   type LayoutBox,
+  type LayoutChallenge,
+  type LayoutChallengeField,
   type LayoutField,
   type LayoutInput,
   type LayoutOptions,

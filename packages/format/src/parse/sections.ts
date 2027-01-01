@@ -78,12 +78,15 @@ export function readSection(ctx: ParseContext, model: Model, heading: Heading, n
   };
 
   switch (section.role) {
-    case 'scenes': {
+    case 'scenes':
+    case 'challenges': {
+      const unit = section.role === 'scenes' ? 'scene' : 'challenge';
+      const units = section.role === 'scenes' ? model.scenes : model.challenges;
       const { intro, parts } = splitAt(nodes, 3);
       plain(intro);
       for (const part of parts) {
-        const { scene, clues, unplaced } = readScene(ctx, part.heading, part.nodes, section.id);
-        model.scenes.push(scene);
+        const { scene, clues, unplaced } = readScene(ctx, part.heading, part.nodes, section.id, unit);
+        units.push(scene);
         model.clues.push(...clues);
         model.unplaced.push(...unplaced);
       }
@@ -238,7 +241,8 @@ function readNpcs(ctx: ParseContext, section: Section): NpcRow[] {
   );
 }
 
-// "### S1. Name" with its "visual:" and "mood:" paragraphs.
+// "### S1. Name", a scene's id or a challenge's, with its "visual:" and
+// "mood:" paragraphs.
 function readAppendixRow(
   ctx: ParseContext,
   model: Model,
@@ -248,7 +252,9 @@ function readAppendixRow(
 ): void {
   const { source, template } = ctx;
   const headingText = plainText(heading).trim();
-  const parsed = sceneHeading(ctx, headingText);
+  const { scene, challenge } = template.ids;
+  const parsed =
+    sceneHeading(scene, headingText) ?? (challenge === undefined ? null : sceneHeading(challenge, headingText));
   const last = nodes.at(-1) ?? heading;
   const row: AppendixRow = {
     sceneId: parsed?.id ?? null,

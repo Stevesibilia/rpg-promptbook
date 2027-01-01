@@ -7,6 +7,7 @@ import type { Place, Template, TemplateChange } from 'promptbook-format';
 const what: Record<TemplateChange['what'], string> = {
   section: 'Section',
   field: 'Scene field',
+  challengeField: 'Challenge field',
   revelations: 'Revelations list',
   box: 'Box',
   key: 'Front matter key',
@@ -24,7 +25,7 @@ const limitNames: Record<string, string> = {
   style: 'Style warnings',
 };
 
-const placeNames: Record<string, string> = { scene: 'scenes', sheet: 'sheets', anySection: 'any section' };
+const placeNames: Record<string, string> = { scene: 'scenes', challenge: 'challenges', sheet: 'sheets', anySection: 'any section' };
 
 // A place a box is allowed in, as the editor names it: a section by its
 // heading in `template`.
@@ -85,6 +86,7 @@ export const kindLabel: Record<ChangeKind, string> = { added: 'Added', changed: 
 const listNames: Record<string, string> = {
   sections: 'Sections',
   sceneFields: 'Scene fields',
+  challengeFields: 'Challenge fields',
   callouts: 'Boxes',
   meta: 'Front matter',
   limits: 'Limits',

@@ -21,6 +21,7 @@ export const sectionRoleSchema = z.enum([
   'sceneMap',
   'rules',
   'scenes',
+  'challenges',
   'clues',
   'npcs',
   'sheets',
@@ -32,7 +33,7 @@ export const sectionRoleSchema = z.enum([
 ]);
 
 export const placeSchema = z.union([
-  z.enum(['scene', 'sheet', 'anySection']),
+  z.enum(['scene', 'challenge', 'sheet', 'anySection']),
   sectionRoleSchema,
 ]);
 
@@ -98,6 +99,18 @@ const sceneFieldSchema = z.object({
   column: columnSchema.optional(),
 });
 
+export const challengeFieldRoleSchema = z.enum(['where', 'tests']);
+
+// A field of a challenge. Whatever its form, the paragraphs, lists and tables
+// after it belong to it.
+const challengeFieldSchema = z.object({
+  label,
+  form: z.enum(['inline', 'block']),
+  requirement: requirementSchema,
+  role: challengeFieldRoleSchema.optional(),
+  uid: z.string().min(1).optional(),
+});
+
 const calloutSchema = z.object({
   type: label,
   meta: label.optional(),
@@ -140,10 +153,14 @@ const adventureSchema = z
     // The game system a new project's front matter names, unless the user's
     // settings name one.
     system: label.optional(),
-    ids: z.object({ scene: label, revelation: label, clue: label }),
+    // The challenge prefix is required when a section has the role challenges.
+    ids: z.object({ scene: label, revelation: label, clue: label, challenge: label.optional() }),
+    // The word a page's header prints for its unit, as in «Luogo».
+    units: z.object({ scene: label.optional(), challenge: label.optional() }).optional(),
     meta: z.array(metaKeySchema),
     sections,
     sceneFields: z.array(sceneFieldSchema),
+    challengeFields: z.array(challengeFieldSchema).optional(),
     callouts: z.array(calloutSchema),
     references: z.object({ marker: label }),
     assets: z.object({ scheme: label }),
@@ -195,6 +212,17 @@ const adventureSchema = z
     unique(template.sheets.keys, (k) => k.role, ['sheets', 'keys'], 'role');
     unique(template.sceneFields, (f) => f.uid, ['sceneFields'], 'uid');
     unique(template.callouts, (c) => c.uid, ['callouts'], 'uid');
+    const challengeFields = template.challengeFields ?? [];
+    unique(challengeFields, (f) => f.label, ['challengeFields'], 'label');
+    unique(challengeFields, (f) => f.role, ['challengeFields'], 'role');
+    unique(challengeFields, (f) => f.uid, ['challengeFields'], 'uid');
+    const { scene, challenge } = template.ids;
+    if (challenge === undefined && template.sections.some((s) => s.role === 'challenges')) {
+      ctx.addIssue({ code: 'custom', path: ['ids', 'challenge'], message: 'a section with the role challenges needs it' });
+    }
+    if (challenge === scene) {
+      ctx.addIssue({ code: 'custom', path: ['ids', 'challenge'], message: 'must differ from the scene prefix' });
+    }
     template.callouts.forEach((callout, index) => {
       const { min, max } = callout.perPlace;
       if (max !== null && max < min) {
@@ -285,6 +313,8 @@ export type Place = z.output<typeof placeSchema>;
 export type SceneFieldRole = z.output<typeof sceneFieldRoleSchema>;
 export type SectionDefinition = Template['sections'][number];
 export type SceneFieldDefinition = AdventureTemplate['sceneFields'][number];
+export type ChallengeFieldDefinition = NonNullable<AdventureTemplate['challengeFields']>[number];
+export type ChallengeFieldRole = z.output<typeof challengeFieldRoleSchema>;
 export type CalloutDefinition = AdventureTemplate['callouts'][number];
 export type SheetKeyDefinition = AdventureTemplate['sheets']['keys'][number];
 export type MetaKeyDefinition = Template['meta'][number];

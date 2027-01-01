@@ -20,18 +20,30 @@ export interface SceneOutput {
   unplaced: Unplaced[];
 }
 
-// "### S1. La casa che cede" gives S1 and the title.
-export function sceneHeading(ctx: ParseContext, title: string): { id: string; title: string } | null {
-  const prefix = escapeRegExp(ctx.template.ids.scene);
-  const match = new RegExp(`^(${prefix}\\d+)\\.\\s+(\\S.*)$`).exec(title);
+// "### S1. La casa che cede" gives S1 and the title, with the prefix S.
+export function sceneHeading(prefix: string, title: string): { id: string; title: string } | null {
+  const match = new RegExp(`^(${escapeRegExp(prefix)}\\d+)\\.\\s+(\\S.*)$`).exec(title);
   return match ? { id: match[1]!, title: match[2]!.trim() } : null;
 }
 
-// A scene from its ### heading and the blocks up to the next one.
-export function readScene(ctx: ParseContext, heading: Heading, nodes: RootContent[], section: string): SceneOutput {
+// A scene or a challenge from its ### heading and the blocks up to the next
+// one. They differ in their prefix, their fields, and what a field takes: in a
+// scene, a block field takes the lists and tables right after it; in a
+// challenge, every field takes whatever follows it, up to the next label.
+export function readScene(
+  ctx: ParseContext,
+  heading: Heading,
+  nodes: RootContent[],
+  section: string,
+  unit: 'scene' | 'challenge',
+): SceneOutput {
   const { source, template } = ctx;
+  const challenge = unit === 'challenge';
+  // The schema refuses the role challenges without its prefix.
+  const prefix = challenge ? template.ids.challenge! : template.ids.scene;
+  const definitions: readonly { label: string }[] = challenge ? (template.challengeFields ?? []) : template.sceneFields;
   const headingText = plainText(heading).trim();
-  const parsed = sceneHeading(ctx, headingText);
+  const parsed = sceneHeading(prefix, headingText);
   const last = nodes.at(-1) ?? heading;
   const scene: Scene = {
     id: parsed?.id ?? null,
@@ -50,9 +62,9 @@ export function readScene(ctx: ParseContext, heading: Heading, nodes: RootConten
   const sceneId = scene.id ?? undefined;
   if (!parsed) {
     ctx.problems.push({
-      code: 'scene.id.missing',
-      severity: 'error',
-      message: `Scene heading "${headingText}" has no id: expected "### ${template.ids.scene}1. Name".`,
+      code: `${unit}.id.missing`,
+      severity: challenge ? 'warning' : 'error',
+      message: `${challenge ? 'Challenge' : 'Scene'} heading "${headingText}" has no id: expected "### ${prefix}1. Name".`,
       range: scene.headingRange,
     });
   }
@@ -60,8 +72,8 @@ export function readScene(ctx: ParseContext, heading: Heading, nodes: RootConten
   const unplaced: Unplaced[] = [];
   const ids: BoxIds = { owner: scene.id ?? slug(headingText), count: 0 };
   const reactionsHeader = template.tables.reactions.firstHeader;
-  // The block field whose list or table may follow: only directly after its
-  // label or after another of its blocks.
+  // The field whose blocks may follow. In a scene only a block field, and only
+  // directly after its label or after another of its blocks.
   let open: SceneField | null = null;
 
   const attach = (field: SceneField, block: Block) => {
@@ -74,7 +86,7 @@ export function readScene(ctx: ParseContext, heading: Heading, nodes: RootConten
     const label = node.type === 'paragraph' ? leadingLabel(ctx, node) : null;
 
     if (label) {
-      const known = template.sceneFields.some((f) => f.label === label.label);
+      const known = definitions.some((f) => f.label === label.label);
       // A label followed by nothing but a column mark is a block field.
       const mark = node.type === 'paragraph' ? labelMark(ctx, node, label) : null;
       const rest = mark ? '' : afterLabel(source.text.slice(label.end, source.end(node)));
@@ -89,8 +101,18 @@ export function readScene(ctx: ParseContext, heading: Heading, nodes: RootConten
         mark,
       };
       scene.fields.push(field);
-      next = field.form === 'block' ? field : null;
-    } else if (node.type === 'table') {
+      next = challenge || field.form === 'block' ? field : null;
+    } else if (node.type === 'blockquote') {
+      const box = toBlock(ctx, node, ids, sceneId);
+      if (box.kind === 'callout' || box.kind === 'quote') scene.boxes.push(box);
+      if (challenge) next = open;
+    } else if (isAssetImageParagraph(ctx, node)) {
+      // Kept through scene.images below.
+      if (challenge) next = open;
+    } else if (challenge && open) {
+      attach(open, toBlock(ctx, node, ids));
+      next = open;
+    } else if (node.type === 'table' && !challenge) {
       const table: TableBlock = toTable(ctx, node);
       if (table.header[0]?.startsWith(reactionsHeader) && !scene.reactions) scene.reactions = table;
       else if (open) {
@@ -100,11 +122,6 @@ export function readScene(ctx: ParseContext, heading: Heading, nodes: RootConten
     } else if (node.type === 'list' && open) {
       attach(open, toList(ctx, node));
       next = open;
-    } else if (node.type === 'blockquote') {
-      const box = toBlock(ctx, node, ids, sceneId);
-      if (box.kind === 'callout' || box.kind === 'quote') scene.boxes.push(box);
-    } else if (isAssetImageParagraph(ctx, node)) {
-      // Kept through scene.images below.
     } else {
       unplaced.push({ text: source.slice(node), range: source.nodeRange(node), sceneId: scene.id, section });
     }
@@ -117,10 +134,10 @@ export function readScene(ctx: ParseContext, heading: Heading, nodes: RootConten
     .filter((box) => box.kind === 'callout' && readAloud.some((c) => c.type === box.type && (c.meta ?? null) === box.meta))
     .map((box) => box.id);
   scene.references = findReferences(ctx, scene, nodes);
-  return { scene, clues: readClues(ctx, scene), unplaced };
+  return { scene, clues: challenge ? [] : readClues(ctx, scene), unplaced };
 }
 
-// "→ Schede: Name" anywhere in the scene. The name runs to the end of the
+// "→ Schede: Name" anywhere in the scene or the challenge. The name runs to the end of the
 // line, a semicolon, a closing parenthesis or a full stop.
 function findReferences(ctx: ParseContext, scene: Scene, nodes: RootContent[]): Reference[] {
   const { source, template } = ctx;

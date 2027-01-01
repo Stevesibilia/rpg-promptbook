@@ -37,6 +37,7 @@ const ROW_LISTS: ReadonlyMap<string, (row: Json) => string | undefined> = new Ma
   ['sections', (row: Json) => text(row.name)],
   ['meta', (row: Json) => text(row.key)],
   ['sceneFields', (row: Json) => text(row.label)],
+  ['challengeFields', (row: Json) => text(row.label)],
   ['callouts', (row: Json) => (row.meta ? `${String(row.type)}|${String(row.meta)}` : text(row.type))],
   ['sheets.keys', (row: Json) => text(row.key)],
   ['style.forbidden', (row: Json) => text(row.name)],

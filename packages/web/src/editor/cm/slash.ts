@@ -8,9 +8,10 @@ import {
 } from '@codemirror/autocomplete';
 import { EditorSelection, type EditorState, type Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { findKind, type AdventureTemplate, type CalloutDefinition, type Model, type Place } from 'promptbook-format';
+import { findKind, type AdventureTemplate, type CalloutDefinition, type Model, type Place, type Scene } from 'promptbook-format';
 import { analysisField, writableResult } from '../analysis/field.js';
-import { insertText, nextSceneNumber, placeInsert, sceneAt, type Insert } from '../inserts.js';
+import { insertText, placeInsert, unitAt, type Insert, type UnitKind } from '../inserts.js';
+import { challengePrefix } from '../challenges.js';
 import { currentItem, outlineOf, type OutlineItem } from '../outline.js';
 import { projectSystem, typeKeyOf } from '../system.js';
 import { frontMatterOf } from './preview.js';
@@ -71,7 +72,9 @@ const calloutSyntax = (c: CalloutDefinition) => `> [!${c.meta ? `${c.type}|${c.m
 // fields first, then the callouts allowed there and not yet at their limit,
 // the sheet reference, the reactions table when it has none, and New scene;
 // in a section, the callouts allowed in it, and New scene in the scenes
-// section. A campaign gets the two headings.
+// section. A challenge and its section are offered the same way, with New
+// challenge and no reactions table (challenge-pages design decision D9); a
+// challenge has no limit on its boxes (D4). A campaign gets the two headings.
 export function slashEntries(state: EditorState, pos: number, template: AdventureTemplate): SlashEntry[] {
   const value = state.field(analysisField, false);
   if (!value?.checked) {
@@ -82,15 +85,16 @@ export function slashEntries(state: EditorState, pos: number, template: Adventur
   const item = model ? slashItem(state, pos) : null;
   if (!model || !item) return [];
 
+  const boxEntry = (c: CalloutDefinition): SlashEntry => ({
+    label: c.label,
+    detail: calloutSyntax(c),
+    group: 'insert',
+    insert: { kind: 'callout', callout: c },
+  });
   const callouts = (allowed: (places: readonly Place[]) => boolean, count: (c: CalloutDefinition) => number) =>
     template.callouts
       .filter((c) => allowed(c.allowedIn) && (c.perPlace.max === null || count(c) < c.perPlace.max))
-      .map((c): SlashEntry => ({
-        label: c.label,
-        detail: calloutSyntax(c),
-        group: 'insert',
-        insert: { kind: 'callout', callout: c },
-      }));
+      .map(boxEntry);
   const newScene = (): SlashEntry => ({
     label: 'New scene',
     detail: insertText({ kind: 'scene' }, template, model).text.trim(),
@@ -98,22 +102,39 @@ export function slashEntries(state: EditorState, pos: number, template: Adventur
     insert: { kind: 'scene' },
   });
 
+  const newChallenge = (): SlashEntry[] =>
+    challengePrefix(template) === null
+      ? []
+      : [
+          {
+            label: 'New challenge',
+            detail: insertText({ kind: 'challenge' }, template, model).text.split('\n', 1)[0]!.trim(),
+            group: 'insert',
+            insert: { kind: 'challenge' },
+          },
+        ];
+  const missing = (unit: Scene, kind: UnitKind): SlashEntry[] => {
+    const present = new Set(unit.fields.filter((f) => f.known).map((f) => f.label));
+    const fields = kind === 'scene' ? template.sceneFields : (template.challengeFields ?? []);
+    return fields
+      .filter((f) => !present.has(f.label))
+      .map((f) => ({ label: f.label, detail: f.requirement, group: 'missing', insert: { kind: 'field', label: f.label, unit: kind } }));
+  };
+  const reference: SlashEntry = {
+    label: 'Sheet reference',
+    detail: template.references.marker,
+    group: 'insert',
+    insert: { kind: 'sheetRef' },
+  };
+
   if (item.kind === 'scene') {
     const scene = model.scenes[item.index]!;
-    const present = new Set(scene.fields.filter((f) => f.known).map((f) => f.label));
     const count = (c: CalloutDefinition) =>
       scene.boxes.filter((b) => b.kind === 'callout' && b.type === c.type && b.meta === (c.meta ?? null)).length;
     return [
-      ...template.sceneFields
-        .filter((f) => !present.has(f.label))
-        .map((f): SlashEntry => ({
-          label: f.label,
-          detail: f.requirement,
-          group: 'missing',
-          insert: { kind: 'field', label: f.label },
-        })),
+      ...missing(scene, 'scene'),
       ...callouts((places) => places.includes('scene'), count),
-      { label: 'Sheet reference', detail: template.references.marker, group: 'insert', insert: { kind: 'sheetRef' } },
+      reference,
       ...(scene.reactions
         ? []
         : [
@@ -125,6 +146,14 @@ export function slashEntries(state: EditorState, pos: number, template: Adventur
             },
           ]),
       newScene(),
+    ];
+  }
+  if (item.kind === 'challenge') {
+    return [
+      ...missing(model.challenges[item.index]!, 'challenge'),
+      ...template.callouts.filter((c) => c.allowedIn.includes('challenge')).map(boxEntry),
+      reference,
+      ...newChallenge(),
     ];
   }
   // Under «Schede», a sheet of each kind of the project's system first
@@ -154,6 +183,7 @@ export function slashEntries(state: EditorState, pos: number, template: Adventur
         () => 0,
       ),
       ...(role === 'scenes' ? [newScene()] : []),
+      ...(role === 'challenges' ? newChallenge() : []),
     ];
   }
   if (item.kind === 'sheet' || item.kind === 'pregenerated' || item.kind === 'character') {
@@ -192,7 +222,7 @@ export function applySlash(view: EditorView, insert: SlashInsert, template: Adve
     if (!kind) return;
     insert = { kind: 'sheet', sheetKind: kind };
   }
-  const existing = insert.kind === 'field' ? existingField(result.model, slash.from, insert.label) : null;
+  const existing = insert.kind === 'field' ? existingField(result.model, slash.from, insert.label, insert.unit ?? 'scene') : null;
   if (existing !== null) {
     // Listed from an older analysis; the field is there now: no second copy,
     // the `/` goes and the cursor moves to the field.
@@ -220,9 +250,9 @@ export function applySlash(view: EditorView, insert: SlashInsert, template: Adve
   if (placed.complete) startCompletion(view);
 }
 
-function existingField(model: Model, pos: number, label: string): number | null {
-  const scene = model.scenes[sceneAt(model, pos)];
-  const field = scene?.fields.find((f) => f.known && f.label === label);
+function existingField(model: Model, pos: number, label: string, kind: UnitKind): number | null {
+  const held = unitAt(model, pos);
+  const field = (held?.kind === kind ? held.unit : null)?.fields.find((f) => f.known && f.label === label);
   return field ? field.range.start.offset : null;
 }
 

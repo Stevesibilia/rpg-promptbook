@@ -176,7 +176,7 @@ const invalidTemplate = (error: unknown) => {
   return error;
 };
 
-// Gives every section, scene field, callout and meta key without a uid one,
+// Gives every section, scene or challenge field, callout and meta key without a uid one,
 // so an own template's items pair across renames from version 1 (design
 // decision 7, amended at build), and the rows a saved version adds pair from
 // the next (template-connector design decision 3). A body that is not a
@@ -193,6 +193,7 @@ function withUids(template: Template | Record<string, unknown>): TemplateInput {
   fill(copy.meta);
   if (copy.kind === 'adventure') {
     fill(copy.sceneFields);
+    fill(copy.challengeFields);
     fill(copy.callouts);
   }
   return copy as unknown as TemplateInput;

@@ -1,5 +1,6 @@
 import type {
   CalloutDefinition,
+  ChallengeFieldDefinition,
   MetaKeyDefinition,
   SceneFieldDefinition,
   SectionDefinition,
@@ -10,11 +11,12 @@ import type {
 // which shows a lock and refuses to remove them, and the server, which
 // refuses a version that breaks them (template-connector design decision 4).
 
-export type TemplateListName = 'sections' | 'sceneFields' | 'callouts' | 'meta';
+export type TemplateListName = 'sections' | 'sceneFields' | 'challengeFields' | 'callouts' | 'meta';
 
 export interface TemplateListItems {
   sections: SectionDefinition;
   sceneFields: SceneFieldDefinition;
+  challengeFields: ChallengeFieldDefinition;
   callouts: CalloutDefinition;
   meta: MetaKeyDefinition;
 }
@@ -43,7 +45,8 @@ export function isLocked<L extends TemplateListName>(list: L, item: TemplateList
   switch (list) {
     case 'sections':
     case 'sceneFields':
-      return (item as SectionDefinition | SceneFieldDefinition).role !== undefined;
+    case 'challengeFields':
+      return (item as SectionDefinition | SceneFieldDefinition | ChallengeFieldDefinition).role !== undefined;
     case 'callouts':
       return (item as CalloutDefinition).perPlace.min >= 1;
     case 'meta': {
@@ -129,7 +132,7 @@ function listViolations<T extends Row>(base: readonly T[], next: readonly T[], r
 const calloutType = (c: CalloutDefinition) => (c.meta ? `${c.type}|${c.meta}` : c.type);
 
 // The locks `next` breaks against `base`, the version it is based on, each a
-// sentence naming the row. Locked sections, scene fields and keys stay,
+// sentence naming the row. Locked sections, scene and challenge fields and keys stay,
 // matched by uid, else by role, else by name; a matched row keeps its role,
 // and no row gains a role `base` lacks; a locked key keeps its name. Boxes
 // are locked only inside one draft, as the editor shows them: a box every
@@ -166,6 +169,13 @@ export function lockViolations(base: Template, next: Template): string[] {
       locked: (f) => isLocked('sceneFields', f),
       roles: true,
     }),
+    ...listViolations(base.challengeFields ?? [], next.challengeFields ?? [], {
+      what: 'challenge field',
+      name: (f) => f.label,
+      keys: [(f) => f.role, (f) => f.label],
+      locked: (f) => isLocked('challengeFields', f),
+      roles: true,
+    }),
     ...listViolations(base.callouts, next.callouts, {
       what: 'box',
       name: (c) => `[!${calloutType(c)}]`,
@@ -199,6 +209,7 @@ export function inheritUids<T extends Template>(base: Template, next: T): T {
   inherit(base.meta, copy.meta, [(k) => k.role, (k) => k.key]);
   if (base.kind === 'adventure' && copy.kind === 'adventure') {
     inherit(base.sceneFields, copy.sceneFields, [(f) => f.role, (f) => f.label]);
+    inherit(base.challengeFields ?? [], copy.challengeFields ?? [], [(f) => f.role, (f) => f.label]);
     inherit(base.callouts, copy.callouts, [calloutType]);
   }
   return copy;

@@ -1,12 +1,13 @@
-import { parseAdventure, type AdventureTemplate, type Template } from 'promptbook-format';
+import { parseAdventure, type AdventureTemplate, type Scene, type Template } from 'promptbook-format';
 import { sameName } from './doc.js';
 
 // The parts of a prep document Claude reads and replaces one at a time
 // (connector design decision 3).
 export interface Target {
-  kind: 'section' | 'scene' | 'sheet' | 'pregenerated' | 'character' | 'heading';
+  kind: 'section' | 'scene' | 'challenge' | 'sheet' | 'pregenerated' | 'character' | 'heading';
   // What a caller names it by: the template's section name or an unknown
-  // section's heading text, a scene's id ("S3"), a sheet's name, the
+  // section's heading text, a scene's or a challenge's id ("S3"), a sheet's
+  // name, the
   // pregenerated block's name in the template, a pregenerated character's
   // name, a campaign heading's text.
   target: string;
@@ -49,7 +50,7 @@ function trimEnd(text: string, from: number, to: number): number {
 const levelAt = (text: string, offset: number) => /^ {0,3}(#+)/.exec(text.slice(offset, offset + 12))?.[1]?.length ?? 0;
 
 // Every target of the document, in text order. An adventure or a one-shot is
-// read with its template: its sections, scenes, sheets, pregenerated block
+// read with its template: its sections, scenes, challenges, sheets, pregenerated block
 // and characters. A campaign is not parsed: its ## and ### headings.
 export function targetsOf(text: string, template: Template): Target[] {
   return template.kind === 'campaign' ? headingTargets(text) : adventureTargets(text, template);
@@ -74,19 +75,24 @@ function adventureTargets(text: string, template: AdventureTemplate): Target[] {
 
   // A scene runs from its heading line to the next scene's heading, or to the
   // end of its section for the last one, as the editor's scene move reads it.
-  const scenes = model.sections.find((s) => s.role === 'scenes');
-  model.scenes.forEach((scene, i) => {
-    const next = model.scenes[i + 1];
-    const end = next
-      ? lineStart(text, next.headingRange.start.offset)
-      : Math.max(scene.range.end.offset, scenes?.range.end.offset ?? 0);
-    targets.push({
-      kind: 'scene',
-      target: scene.id ?? scene.heading,
-      title: scene.title,
-      ...span(scene.headingRange.start.offset, end),
+  // So does a challenge.
+  const addUnits = (kind: 'scene' | 'challenge', role: 'scenes' | 'challenges', units: Scene[]) => {
+    const section = model.sections.find((s) => s.role === role);
+    units.forEach((unit, i) => {
+      const next = units[i + 1];
+      const end = next
+        ? lineStart(text, next.headingRange.start.offset)
+        : Math.max(unit.range.end.offset, section?.range.end.offset ?? 0);
+      targets.push({
+        kind,
+        target: unit.id ?? unit.heading,
+        title: unit.title,
+        ...span(unit.headingRange.start.offset, end),
+      });
     });
-  });
+  };
+  addUnits('scene', 'scenes', model.scenes);
+  addUnits('challenge', 'challenges', model.challenges);
 
   for (const sheet of model.sheets) {
     targets.push({
@@ -189,8 +195,8 @@ function headingTargets(text: string): Target[] {
   return targets;
 }
 
-// The one target a caller names. A scene id matches exactly, case
-// insensitive; any other name matches as sameName compares. No match answers
+// The one target a caller names. A scene's or a challenge's id matches
+// exactly, case insensitive; any other name matches as sameName compares. No match answers
 // every target; two answer both.
 export function findTarget(text: string, template: Template, name: string): FoundTarget {
   return pickTarget(targetsOf(text, template), template, name);
@@ -198,10 +204,12 @@ export function findTarget(text: string, template: Template, name: string): Foun
 
 // findTarget among targets already read, for a caller with several names.
 export function pickTarget(targets: Target[], template: Template, name: string): FoundTarget {
-  const sceneId = template.kind === 'adventure' ? new RegExp(`^${escape(template.ids.scene)}\\d+$`) : null;
+  const ids = template.kind === 'adventure' ? template.ids : null;
+  const isId = (prefix: string | undefined, target: string) =>
+    prefix !== undefined && new RegExp(`^${escape(prefix)}\\d+$`).test(target);
   const wanted = name.trim();
   const matches = targets.filter((t) =>
-    t.kind === 'scene' && sceneId?.test(t.target)
+    (t.kind === 'scene' && isId(ids?.scene, t.target)) || (t.kind === 'challenge' && isId(ids?.challenge, t.target))
       ? t.target.toLowerCase() === wanted.toLowerCase()
       : sameName(t.target, wanted),
   );

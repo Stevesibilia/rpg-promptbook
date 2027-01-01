@@ -119,6 +119,8 @@ export interface LayoutScene {
   from: number;
   // The offset where the scene's source ends.
   to: number;
+  // The word the header prints for the page, «Luogo»; null prints none.
+  unit: string | null;
   place: LayoutField | null;
   inPlay: LayoutField | null;
   // The four fields that print in a column, the main or the side one: the
@@ -148,6 +150,36 @@ export interface LayoutScene {
   decides: LayoutField | null;
   // Bold labels the template does not know, in their order.
   others: LayoutField[];
+}
+
+export interface LayoutChallengeField extends LayoutField {
+  // A block field prints its label as a heading over its blocks; an inline one
+  // prints it before its text, its first block when it has one.
+  form: SceneField['form'];
+}
+
+// A challenge, on a page of its own like a scene (challenge-pages design
+// decision 7).
+export interface LayoutChallenge {
+  id: string;
+  title: string;
+  // The Typst label its references link to; null without an id, and on a
+  // challenge that repeats the id of one before it.
+  label: string | null;
+  tab: number | null;
+  from: number;
+  to: number;
+  unit: string | null;
+  // Full width, under the header.
+  readAlouds: LayoutBlock[];
+  // The side column: the field with the role `where`, then the side boxes.
+  where: LayoutField | null;
+  sideBoxes: LayoutBlock[];
+  // The main column: every other field, known or not, in the order written,
+  // then the boxes.
+  fields: LayoutChallengeField[];
+  handouts: LayoutBlock[];
+  boxes: LayoutBlock[];
 }
 
 export interface LayoutSheet {
@@ -181,6 +213,7 @@ export type LayoutPieceKind =
   | 'start'
   | 'rules'
   | 'scenes'
+  | 'challenges'
   | 'clues'
   | 'npcs'
   | 'sheets'
@@ -211,8 +244,8 @@ export interface LayoutInput {
   copyright: string | null;
   licence: { short: string; full: string; url: string | null } | null;
   // The edge tabs, in the printed order: the opening's (`linguetta`, else
-  // "Apertura"), "S1"…"Sn", and the references', named after the sheets
-  // section ("Schede").
+  // "Apertura"), "S1"…"Sn" for the scenes and the challenges, and the
+  // references', named after the sheets section ("Schede").
   tabs: string[];
   // What prints, in order: the opening, then the document's order.
   pieces: LayoutPiece[];
@@ -252,6 +285,7 @@ export interface LayoutInput {
   // width.
   rules: (LayoutPart & { sideBoxes: LayoutBlock[] }) | null;
   scenes: LayoutScene[];
+  challenges: LayoutChallenge[];
   references: {
     clues: LayoutPart | null;
     npcs: LayoutPart | null;
@@ -296,6 +330,17 @@ const capitalised = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
 
 export const sheetLabel = (id: string) => `sheet-${id}`;
 
+// An id is the template's prefix, any text, and a number: only its letters and
+// digits go in the label, which a Markdown link has to hold.
+export const challengeLabel = (id: string) => `challenge-${id.replace(/[^\p{L}\p{N}]+/gu, '-')}`;
+
+// Which of the references' targets print: the others are not linked.
+interface Linked {
+  sheets: boolean;
+  challenges: boolean;
+}
+const ALL_LINKED: Linked = { sheets: true, challenges: true };
+
 function boxOf(template: AdventureTemplate, block: Block): LayoutBox | null {
   if (block.kind === 'quote') return { role: 'quote', label: null, title: null, side: false };
   if (block.kind !== 'callout') return null;
@@ -311,24 +356,29 @@ function boxOf(template: AdventureTemplate, block: Block): LayoutBox | null {
   };
 }
 
-// `sheets` says whether the sheets print, for the references' links.
-function blockOf(template: AdventureTemplate, block: Block, references: Reference[] = [], sheets = true): LayoutBlock {
+function blockOf(template: AdventureTemplate, block: Block, references: Reference[] = [], linked = ALL_LINKED): LayoutBlock {
   const from = block.range.start.offset;
   const boxed = boxOf(template, block);
   const markdown = block.kind === 'callout' || block.kind === 'quote' ? block.content : block.text;
   // A box's content does not start where the block does: its references are
   // found again in the content by their text.
-  const linked = boxed
-    ? linkByText(template, markdown, references, sheets)
-    : linkReferences(template, markdown, from, references, sheets);
-  return { from, kind: block.kind, markdown: linked, box: boxed };
+  const text = boxed
+    ? linkByText(template, markdown, references, linked)
+    : linkReferences(template, markdown, from, references, linked);
+  return { from, kind: block.kind, markdown: text, box: boxed };
 }
 
 // "→ Schede: Tenente Donato" becomes a link to the sheet's label, which the
 // template prints as «→ Tenente Donato, p. 12», or plain «→ Tenente Donato»
-// when the sheets do not print. Unresolved references stay as written.
-function link(reference: Reference, sheets: boolean): string {
-  return sheets ? `→ [${reference.target}](#${sheetLabel(reference.sheet!)})` : `→ ${reference.target}`;
+// when the sheets do not print. "→ Sfide: S1, S3" becomes «→ S1, S3», each id
+// linked to its challenge. Null for an unresolved reference, which stays as
+// written.
+function link(reference: Reference, linked: Linked): string | null {
+  if (reference.sheet) {
+    return linked.sheets ? `→ [${reference.target}](#${sheetLabel(reference.sheet)})` : `→ ${reference.target}`;
+  }
+  if (!reference.challenges) return null;
+  return `→ ${reference.challenges.map((id) => (linked.challenges ? `[${id}](#${challengeLabel(id)})` : id)).join(', ')}`;
 }
 
 function linkReferences(
@@ -336,29 +386,34 @@ function linkReferences(
   markdown: string,
   from: number,
   references: Reference[],
-  sheets: boolean,
+  linked: Linked,
 ): string {
   const inside = references
-    .filter((r) => r.sheet && r.range.start.offset >= from && r.range.end.offset <= from + markdown.length)
+    .filter((r) => r.range.start.offset >= from && r.range.end.offset <= from + markdown.length)
     .sort((a, b) => b.range.start.offset - a.range.start.offset);
   let out = markdown;
   for (const reference of inside) {
     const start = reference.range.start.offset - from;
     const end = reference.range.end.offset - from;
-    if (!out.slice(start).startsWith(template.references.marker)) continue;
-    out = out.slice(0, start) + link(reference, sheets) + out.slice(end);
+    const printed = link(reference, linked);
+    if (printed === null || !out.slice(start).startsWith(template.references.marker)) continue;
+    out = out.slice(0, start) + printed + out.slice(end);
   }
   return out;
 }
 
-function linkByText(template: AdventureTemplate, markdown: string, references: Reference[], sheets: boolean): string {
-  let out = markdown;
-  for (const reference of references) {
-    if (!reference.sheet) continue;
-    const written = new RegExp(`${escape(template.references.marker)}[ \\t]*${escape(reference.target)}`);
-    out = out.replace(written, link(reference, sheets));
-  }
-  return out;
+// The references of a text whose offset is not known. Each target is read
+// whole, as the parser reads it, so «S1» is never found inside «S1, S3» or
+// «S10».
+function linkByText(template: AdventureTemplate, markdown: string, references: Reference[], linked: Linked): string {
+  const written = new RegExp(
+    `${escape(template.references.marker)}[ \\t]*([^\\n;)]*?)(?=[;)]|\\.(?:\\s|$)|\\n|$)`,
+    'g',
+  );
+  return markdown.replace(written, (whole, target: string) => {
+    const reference = references.find((r) => r.target === target.trim());
+    return (reference && link(reference, linked)) ?? whole;
+  });
 }
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -380,16 +435,29 @@ function partOf(
   return { title, from: section.range.start.offset, blocks: blocks.map((b) => blockOf(template, b)) };
 }
 
-function field(template: AdventureTemplate, scene: Scene, found: SceneField | undefined, sheets: boolean): LayoutField | null {
+function field(template: AdventureTemplate, scene: Scene, found: SceneField | undefined, linked: Linked): LayoutField | null {
   if (!found) return null;
   const from = found.range.start.offset;
   if (found.form === 'inline') {
     // The text after the label ends where the field does.
     const textFrom = found.range.end.offset - found.text.length;
-    const markdown = linkReferences(template, found.text, textFrom, scene.references, sheets);
+    const markdown = linkReferences(template, found.text, textFrom, scene.references, linked);
     return { label: found.label, from, blocks: [{ from, kind: 'paragraph', markdown, box: null }] };
   }
-  return { label: found.label, from, blocks: found.blocks.map((b) => blockOf(template, b, scene.references, sheets)) };
+  return { label: found.label, from, blocks: found.blocks.map((b) => blockOf(template, b, scene.references, linked)) };
+}
+
+// A challenge's field: the text of an inline one, then whatever follows it. Its
+// range ends after those blocks, so the references in the text are found by
+// their own text.
+function challengeField(template: AdventureTemplate, challenge: Scene, found: SceneField, linked: Linked): LayoutChallengeField {
+  const from = found.range.start.offset;
+  const blocks = found.blocks.map((b) => blockOf(template, b, challenge.references, linked));
+  if (found.text) {
+    const markdown = linkByText(template, found.text, challenge.references, linked);
+    blocks.unshift({ from, kind: 'paragraph', markdown, box: null });
+  }
+  return { label: found.label, from, form: found.form, blocks };
 }
 
 // The first sentence, for the short sheet in the side column.
@@ -502,12 +570,12 @@ function trackers(sheet: Sheet): LayoutThreatRow[] {
     .filter((r): r is LayoutThreatRow => r !== null);
 }
 
-function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: boolean, tab: number | null): LayoutScene {
+function scene(template: AdventureTemplate, model: Model, found: Scene, linked: Linked, tab: number | null): LayoutScene {
   const byRole = (role: SceneFieldRole) => {
     const label = roleField(template, role);
     return label === undefined ? undefined : found.fields.find((f) => f.label === label);
   };
-  const get = (role: SceneFieldRole) => field(template, found, byRole(role), sheets);
+  const get = (role: SceneFieldRole) => field(template, found, byRole(role), linked);
   const cast = roleField(template, 'cast');
   const placed = new Set(PLACED.map((role) => roleField(template, role)).filter((l) => l !== undefined));
 
@@ -518,11 +586,11 @@ function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: 
     if (cast === undefined || reference.field !== cast || !reference.sheet || seen.has(reference.sheet)) continue;
     seen.add(reference.sheet);
     const sheet = model.sheets.find((s) => s.id === reference.sheet);
-    const box = sheet ? threat(sheet, sheets) : null;
+    const box = sheet ? threat(sheet, linked.sheets) : null;
     if (box) threats.push(box);
   }
 
-  const boxes = found.boxes.map((b) => blockOf(template, b, found.references, sheets));
+  const boxes = found.boxes.map((b) => blockOf(template, b, found.references, linked));
   const isReadAloud = (i: number) => found.readAlouds.includes(found.boxes[i]!.id);
   // A mark on a field moves it in this scene only.
   const present = SCENE_PARTS.filter((part) => byRole(part) !== undefined);
@@ -533,6 +601,7 @@ function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: 
     tab,
     from: found.range.start.offset,
     to: found.range.end.offset,
+    unit: template.units?.scene ?? null,
     place: get('place'),
     inPlay: get('inPlay'),
     mustHave: get('mustHave'),
@@ -547,12 +616,54 @@ function scene(template: AdventureTemplate, model: Model, found: Scene, sheets: 
     handouts: boxes.filter((b) => b.box?.role === 'handout'),
     boxes: boxes.filter((b, i) => !isReadAloud(i) && !b.box?.side && b.box?.role !== 'handout'),
     tests: get('tests'),
-    reactions: found.reactions ? blockOf(template, found.reactions, found.references, sheets) : null,
-    tables: found.tables.map((t) => blockOf(template, t, found.references, sheets)),
+    reactions: found.reactions ? blockOf(template, found.reactions, found.references, linked) : null,
+    tables: found.tables.map((t) => blockOf(template, t, found.references, linked)),
     derail: get('derail'),
     situation: get('situation'),
     decides: get('decides'),
-    others: found.fields.filter((f) => !placed.has(f.label)).map((f) => field(template, found, f, sheets)!),
+    others: found.fields.filter((f) => !placed.has(f.label)).map((f) => field(template, found, f, linked)!),
+  };
+}
+
+// A text that is only the id of a scene, with or without a full stop, names the
+// scene: «L3. Il cantiere della diga». The title is plain text, not Markdown.
+function placeName(model: Model, { kind, markdown }: LayoutBlock): string | null {
+  const id = markdown.trim().replace(/\.$/, '');
+  const place = kind === 'paragraph' ? model.scenes.find((s) => s.id === id) : undefined;
+  return place ? `${id}. ${place.title.replace(/[\\`*_[\]<>&$~]/g, '\\$&')}` : null;
+}
+
+function challenge(
+  template: AdventureTemplate,
+  model: Model,
+  found: Scene,
+  linked: Linked,
+  tab: number | null,
+): LayoutChallenge {
+  const whereLabel = template.challengeFields?.find((f) => f.role === 'where')?.label;
+  const whereField = found.fields.find((f) => f.label === whereLabel);
+  const where = whereField ? challengeField(template, found, whereField, linked) : null;
+  const only = where?.blocks.length === 1 ? where.blocks[0]! : null;
+  if (only) only.markdown = placeName(model, only) ?? only.markdown;
+
+  const boxes = found.boxes.map((b) => blockOf(template, b, found.references, linked));
+  const isReadAloud = (i: number) => found.readAlouds.includes(found.boxes[i]!.id);
+  const others = boxes.filter((_, i) => !isReadAloud(i));
+  const first = model.challenges.find((c) => c.id === found.id) === found;
+  return {
+    id: found.id ?? '',
+    title: found.title,
+    label: found.id !== null && first ? challengeLabel(found.id) : null,
+    tab,
+    from: found.range.start.offset,
+    to: found.range.end.offset,
+    unit: template.units?.challenge ?? null,
+    readAlouds: boxes.filter((_, i) => isReadAloud(i)),
+    where: where && { label: where.label, from: where.from, blocks: where.blocks },
+    sideBoxes: others.filter((b) => b.box?.side),
+    fields: found.fields.filter((f) => f !== whereField).map((f) => challengeField(template, found, f, linked)),
+    handouts: others.filter((b) => !b.box?.side && b.box?.role === 'handout'),
+    boxes: others.filter((b) => !b.box?.side && b.box?.role !== 'handout'),
   };
 }
 
@@ -598,6 +709,7 @@ const SLOTS: Record<SectionRole, Slot> = {
   sceneMap: 'start',
   rules: 'rules',
   scenes: 'scenes',
+  challenges: 'challenges',
   clues: 'clues',
   npcs: 'npcs',
   sheets: 'sheets',
@@ -642,14 +754,16 @@ function slotsOf(template: AdventureTemplate, model: Model): Map<Slot, LayoutOwn
 type Parts = Pick<LayoutInput, 'cover' | 'night' | 'start' | 'rules' | 'references'>;
 
 // The pieces in the order they print, with the edge tabs, and each scene's
+// and challenge's
 // (adventure-document-order design decisions 2 to 5).
 function piecesOf(
   slots: Map<Slot, LayoutOwnSection[]>,
   { cover, night, start, rules, references }: Parts,
   sheetsFrom: number | null,
   sceneIds: (string | null)[],
+  challengeIds: (string | null)[],
   openingTab: string,
-): { pieces: LayoutPiece[]; tabs: string[]; sceneTabs: (number | null)[] } {
+): { pieces: LayoutPiece[]; tabs: string[]; sceneTabs: (number | null)[]; challengeTabs: (number | null)[] } {
   const { clues, npcs, sheets, sheetsTitle, pregenerated, before } = references;
   const prints: Record<Slot, boolean> = {
     opening: true,
@@ -657,6 +771,7 @@ function piecesOf(
     start: start.strongStart !== null || start.sceneMap !== null,
     rules: rules !== null,
     scenes: sceneIds.length > 0,
+    challenges: challengeIds.length > 0,
     clues: clues !== null,
     npcs: npcs !== null,
     sheets: sheets.length > 0 || pregenerated !== null,
@@ -683,16 +798,22 @@ function piecesOf(
   if (classic && !runs.some(([slot]) => slot === 'night')) runs.splice(1, 0, ['night']);
   // On a cover with no text the night follows the title.
   const emptyOpening = cover.synopsis === null && cover.backstory === null && slots.get('opening')!.length === 0;
-  // The last tab marks the run with the sheets, else the last one.
+  // The references' tab marks the run with the sheets, else the last one with
+  // something to print, unless the scenes come after it: with no sheets to
+  // find, that run stays under the tab before it (challenge-pages design
+  // decision 7).
+  const scenesAt = runs.findIndex(([slot]) => slot === 'scenes');
   const referenceRuns = runs.filter(([slot]) => isReference(slot));
+  const afterScenes = referenceRuns.filter((run) => runs.indexOf(run) > scenesAt);
   const tabbed =
     referenceRuns.find((run) => prints.sheets && run.includes('sheets')) ??
-    referenceRuns.findLast((run) => run.some((slot) => prints[slot])) ??
-    referenceRuns.at(-1);
+    afterScenes.findLast((run) => run.some((slot) => prints[slot])) ??
+    afterScenes.at(-1);
 
   const pieces: LayoutPiece[] = [];
   const tabs = [openingTab];
-  let sceneTabs: (number | null)[] = [];
+  // A tab for each scene and each challenge with an id.
+  const unitTabs: Record<'scenes' | 'challenges', (number | null)[]> = { scenes: [], challenges: [] };
   // The tab in force, and whether the footer still names the opening, as it
   // does on the night, the start and the rules that follow it.
   let tab: number | null = 0;
@@ -779,15 +900,15 @@ function piecesOf(
       add({ kind: slot, part: opens(slot, start.from, 'Inizio'), mark: mark(title), own });
     } else if (slot === 'rules' && rules) {
       add({ kind: slot, part: opens(slot, rules.from, 'Regole'), mark: mark(rules.title), own });
-    } else if (slot === 'scenes' && prints.scenes) {
-      // A tab for each scene with an id.
-      sceneTabs = sceneIds.map((id) => (id === null ? null : tabs.push(id) - 1));
-      tab = sceneTabs.at(-1)!;
+    } else if ((slot === 'scenes' || slot === 'challenges') && prints[slot]) {
+      const ids = slot === 'scenes' ? sceneIds : challengeIds;
+      unitTabs[slot] = ids.map((id) => (id === null ? null : tabs.push(id) - 1));
+      tab = unitTabs[slot].at(-1)!;
       inOpening = false;
       add({ kind: slot, own });
     } else add({ kind: 'page', own });
   }
-  return { pieces, tabs, sceneTabs };
+  return { pieces, tabs, sceneTabs: unitTabs.scenes, challengeTabs: unitTabs.challenges };
 }
 
 // A private-use character, where the template draws a token. As text it leaves
@@ -839,6 +960,7 @@ function withTokens(input: LayoutInput, mark: string): LayoutInput {
       ...blocks(s),
       threats: s.threats.map((t) => ({ ...t, quotes: t.quotes.map(draw), rows: t.rows.map(row) })),
     })),
+    challenges: blocks(input.challenges),
     references: {
       ...blocks(input.references),
       sheets: input.references.sheets.map((s) => ({ ...blocks(s), trackers: s.trackers.map(row) })),
@@ -925,6 +1047,8 @@ export function toLayoutInput(
   const sheets = role('sheets');
   const before = role('before');
   const scenes = printed('scenes') ? model.scenes : [];
+  const challenges = printed('challenges') ? model.challenges : [];
+  const linked: Linked = { sheets: sheetsPrint, challenges: printed('challenges') };
 
   const revelations =
     overview && revelationBlocks.length > 0
@@ -1011,11 +1135,12 @@ export function toLayoutInput(
   const rulesPage = rules
     ? { ...part(rules, rules.blocks.filter((b) => !box(b)?.side))!, sideBoxes: rulesSide.map((b) => toBlock(b)) }
     : null;
-  const { pieces, tabs, sceneTabs } = piecesOf(
+  const { pieces, tabs, sceneTabs, challengeTabs } = piecesOf(
     slotsOf(template, model),
     { cover, night, start: startPage, rules: rulesPage, references },
     sheets?.range.start.offset ?? null,
     scenes.map((s) => s.id),
+    challenges.map((c) => c.id),
     tabName(values['linguetta']) ?? 'Apertura',
   );
 
@@ -1039,7 +1164,8 @@ export function toLayoutInput(
     night,
     start: startPage,
     rules: rulesPage,
-    scenes: scenes.map((s, i) => scene(template, model, s, sheetsPrint, sceneTabs[i]!)),
+    scenes: scenes.map((s, i) => scene(template, model, s, linked, sceneTabs[i]!)),
+    challenges: challenges.map((c, i) => challenge(template, model, c, linked, challengeTabs[i]!)),
     references,
   };
   const mark = findSystem(systems, metaValue('system'))?.tokenMark;

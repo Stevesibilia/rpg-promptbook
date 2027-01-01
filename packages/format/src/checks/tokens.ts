@@ -24,6 +24,7 @@ export const checkTokens: Check = ({ model, template, systems, source }) => {
       ending: new RegExp(`(?<![\\p{L}\\p{N}])${entry.word.split(/\s+/).map(escapeRegExp).join('\\s+')}\\s*$`, 'iu'),
     }));
   const appendices = model.sections.filter((s) => s.role === 'appendix').map((s) => s.range);
+  const units = [...model.scenes, ...model.challenges];
   const within = (offset: number, range: Problem['range']) => range.start.offset <= offset && offset < range.end.offset;
 
   const out: Problem[] = [];
@@ -41,7 +42,7 @@ export const checkTokens: Check = ({ model, template, systems, source }) => {
       const expected = Number(found.tokens);
       if (written === expected) continue;
       const from = run.offsets[open]!;
-      const sceneId = model.scenes.find((s) => within(from, s.range))?.id ?? undefined;
+      const sceneId = units.find((s) => within(from, s.range))?.id ?? undefined;
       out.push(
         problem(
           'system.tokens',

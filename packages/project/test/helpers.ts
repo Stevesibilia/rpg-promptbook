@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { defineTemplate, templates, type AdventureTemplateInput } from 'promptbook-format';
 import * as Y from 'yjs';
 import { createProjectDoc, type ProjectInput } from '../src/index.js';
 
@@ -65,3 +66,12 @@ export function v06File(doc: Y.Doc, fields: V06File): void {
   for (const [k, v] of Object.entries(all)) item.set(k, v);
   doc.getArray<Y.Map<unknown>>('files').push([item]);
 }
+
+// The open-world Not the End template of the format tests, with the role
+// challenges: what open-world.json sets, over the built-in adventure.
+export const openWorld = defineTemplate({
+  ...templates.avventura,
+  ...(JSON.parse(
+    readFileSync(new URL('../../format/test/open-world.json', import.meta.url), 'utf8'),
+  ) as Partial<AdventureTemplateInput>),
+});
