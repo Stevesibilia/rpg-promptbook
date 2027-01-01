@@ -107,10 +107,10 @@ that leaves the tests green.
 
 ## 12. B: inserts and inspector
 
-- [ ] 12.1 «New challenge» in `inserts.ts` and `cm/slash.ts`; missing fields
+- [x] 12.1 «New challenge» in `inserts.ts` and `cm/slash.ts`; missing fields
       and callouts of a challenge.
-- [ ] 12.2 «This challenge» in `ThisScene.tsx`.
-- [ ] 12.3 Tests: the next free number, the fields written, a field already
+- [x] 12.2 «This challenge» in `ThisScene.tsx`.
+- [x] 12.3 Tests: the next free number, the fields written, a field already
       there not written twice, no entry without the role.
 
 ## 13. B: template editor

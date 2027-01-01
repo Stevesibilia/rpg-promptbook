@@ -9,7 +9,7 @@ import {
   placeInsert,
   readAloudAfter,
   readAloudOf,
-  sceneAt,
+  unitAt,
   type Insert,
 } from '../src/editor/inserts.js';
 import { parse } from './analysed.js';
@@ -143,7 +143,7 @@ describe('placeInsert in template order', () => {
         { text: sabaoth, model: parse(sabaoth).model, template, pos: 0 },
       ),
     ).toBeNull();
-    expect(sceneAt(parse(sabaoth).model, sabaoth.indexOf('## Indizi'))).toBe(-1);
+    expect(unitAt(parse(sabaoth).model, sabaoth.indexOf('## Indizi'))).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import type { AdventureTemplate, TextEdit } from 'promptbook-format';
 import { analyseNow, writableResult } from './analysis/field.js';
 import { undoBoundary } from './cm/problems.js';
-import { placeInsert, sceneAt, type Insert } from './inserts.js';
+import { placeInsert, unitAt, type Insert } from './inserts.js';
 import type { SceneMove } from './moveScene.js';
 
 // One write from the panels (a move, an insert): one transaction, so one Yjs
@@ -55,15 +55,16 @@ export function jumpTo(view: EditorView, pos: number, y: 'start' | 'center' = 's
 }
 
 // Runs an insert at the cursor, from a result that is never stale. A field
-// or read-aloud box the scene already has in the current text is not
+// or read-aloud box the scene or the challenge already has in the current text is not
 // written twice: the cursor goes to it instead. False when nothing happened.
 export function applyInsert(view: EditorView, what: Insert, template: AdventureTemplate): boolean {
   const { state } = view;
   const result = writableResult(state);
   if (!result) return false;
   const pos = state.selection.main.head;
-  const scene = result.model.scenes[sceneAt(result.model, pos)];
-  if (scene && (what.kind === 'field' || what.kind === 'readAloud')) {
+  const held = unitAt(result.model, pos);
+  if ((what.kind === 'field' || what.kind === 'readAloud') && held && held.kind === (what.unit ?? 'scene')) {
+    const scene = held.unit;
     const field = what.kind === 'field' ? scene.fields.find((f) => f.known && f.label === what.label) : undefined;
     const box = what.kind === 'readAloud' ? scene.boxes.find((b) => b.id === scene.readAlouds[0]) : undefined;
     const existing = field?.range ?? box?.range;

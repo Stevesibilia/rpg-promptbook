@@ -2,29 +2,32 @@ import type { EditorState } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { AdventureTemplate, CalloutDefinition, Requirement } from 'promptbook-format';
 import { analysisField } from './analysis/field.js';
+import { challengePrefix } from './challenges.js';
 import { keyLabel, shortcut } from './cm/keymap.js';
 import { Section, useViewValue } from './InspectorSection.js';
-import { readAloudAfter, readAloudOf, type Insert } from './inserts.js';
+import { readAloudAfter, readAloudOf, type Insert, type UnitKind } from './inserts.js';
 import { currentItem } from './outline.js';
 import type { UpdateSource } from './StatusBar.js';
 import { applyInsert } from './writes.js';
 
-// The scene holding the cursor, from the latest analysis (fresh or stale):
-// what it has of the project's template.
-interface SceneSnapshot {
+// The scene or the challenge holding the cursor, from the latest analysis
+// (fresh or stale): what it has of the project's template.
+export interface SceneSnapshot {
+  kind: UnitKind;
   template: AdventureTemplate;
   id: string | null;
   fields: string[];
   readAloud: boolean;
 }
 
-function sceneOf(state: EditorState): SceneSnapshot | null {
+export function sceneOf(state: EditorState): SceneSnapshot | null {
   const item = currentItem(state);
   const value = state.field(analysisField, false);
   const model = value?.result?.model;
-  if (item?.kind !== 'scene' || !model || !value.template) return null;
-  const scene = model.scenes[item.index]!;
+  if ((item?.kind !== 'scene' && item?.kind !== 'challenge') || !model || !value.template) return null;
+  const scene = (item.kind === 'scene' ? model.scenes : model.challenges)[item.index]!;
   return {
+    kind: item.kind,
     template: value.template,
     id: scene.id,
     fields: scene.fields.filter((f) => f.known).map((f) => f.label),
@@ -36,11 +39,17 @@ const sameScene = (a: SceneSnapshot | null, b: SceneSnapshot | null) =>
   a === b ||
   (!!a &&
     !!b &&
+    a.kind === b.kind &&
     a.template === b.template &&
     a.id === b.id &&
     a.readAloud === b.readAloud &&
     a.fields.length === b.fields.length &&
     a.fields.every((f, i) => f === b.fields[i]));
+
+function hasChallenges(state: EditorState): boolean {
+  const template = state.field(analysisField, false)?.template;
+  return !!template && challengePrefix(template) !== null;
+}
 
 interface Row {
   key: string;
@@ -52,9 +61,11 @@ interface Row {
 }
 
 // The template's scene fields in order, with the read-aloud box after the
-// field it follows.
-function rowsOf(scene: SceneSnapshot): Row[] {
+// field it follows. In a challenge, its fields, after the read-aloud that
+// opens it.
+export function rowsOf(scene: SceneSnapshot): Row[] {
   const { template } = scene;
+  if (scene.kind === 'challenge') return challengeRows(scene);
   // A template without a read-aloud box has no row for it.
   const readAloud = readAloudOf(template);
   const after = readAloudAfter(template);
@@ -73,6 +84,33 @@ function rowsOf(scene: SceneSnapshot): Row[] {
   return rows;
 }
 
+function challengeRows(scene: SceneSnapshot): Row[] {
+  const readAloud = readAloudOf(scene.template, 'challenge');
+  return [
+    ...(readAloud
+      ? [
+          {
+            key: `[!${readAloud.type}]`,
+            name: readAloud.label,
+            note: `[!${readAloud.type}]`,
+            // A missing one is a warning, whatever the box's limits say
+            // (challenge-pages design decision D4).
+            requirement: 'recommended' as const,
+            present: scene.readAloud,
+            insert: { kind: 'readAloud' as const, unit: 'challenge' as const },
+          },
+        ]
+      : []),
+    ...(scene.template.challengeFields ?? []).map((field): Row => ({
+      key: field.label,
+      name: field.label,
+      requirement: field.requirement,
+      present: scene.fields.includes(field.label),
+      insert: { kind: 'field', label: field.label, unit: 'challenge' },
+    })),
+  ];
+}
+
 function readAloudRow(scene: SceneSnapshot, readAloud: CalloutDefinition): Row {
   const { min, max } = readAloud.perPlace;
   return {
@@ -87,11 +125,14 @@ function readAloudRow(scene: SceneSnapshot, readAloud: CalloutDefinition): Row {
 
 // The buttons under the fields, with the mockup's colour marks; a box the
 // template does not have has no button (template-editor design decision 12).
-function snippetsOf(template: AdventureTemplate): { label: string; mark: string; insert: Insert }[] {
+// In a challenge, only the boxes allowed there, and no reactions table.
+export function snippetsOf(template: AdventureTemplate, unit: UnitKind): { label: string; mark: string; insert: Insert }[] {
   const callout = (role: CalloutDefinition['role'], column: CalloutDefinition['column'] = 'main') =>
-    template.callouts.find((c) => c.role === role && c.column === column);
+    template.callouts.find(
+      (c) => c.role === role && c.column === column && (unit === 'scene' || c.allowedIn.includes('challenge')),
+    );
   const boxes: [string, string, CalloutDefinition | undefined][] = [
-    ['Read-aloud', 'l', readAloudOf(template)],
+    ['Read-aloud', 'l', readAloudOf(template, unit)],
     ['Handout', 'd', callout('handout')],
     ['Box', 'b', callout('box')],
     ['Side box', 'b', callout('box', 'side')],
@@ -101,7 +142,7 @@ function snippetsOf(template: AdventureTemplate): { label: string; mark: string;
       found ? [{ label, mark, insert: { kind: 'callout' as const, callout: found } }] : [],
     ),
     { label: '→ Sheet', mark: '', insert: { kind: 'sheetRef' } },
-    { label: 'Reactions table', mark: '', insert: { kind: 'reactions' } },
+    ...(unit === 'scene' ? [{ label: 'Reactions table', mark: '', insert: { kind: 'reactions' as const } }] : []),
   ];
 }
 
@@ -111,7 +152,8 @@ const classOf = (row: Row) =>
     .join(' ');
 
 // This scene (design decision 8): the template's fields ticked or missing,
-// with Insert, and the insert buttons.
+// with Insert, and the insert buttons. «This challenge» with the cursor in one
+// (challenge-pages design decision D9).
 export function ThisScene({
   view,
   updates,
@@ -124,6 +166,7 @@ export function ThisScene({
   onToggle(open: boolean): void;
 }) {
   const scene = useViewValue(view, updates, sceneOf, sameScene);
+  const challenges = useViewValue(view, updates, hasChallenges, Object.is);
   const run = (insert: Insert) => view && scene && applyInsert(view, insert, scene.template);
 
   return (
@@ -133,7 +176,8 @@ export function ThisScene({
       onToggle={onToggle}
       summary={
         <>
-          This scene{scene?.id ? ` · ${scene.id}` : ''} <span className="cnt">template rules</span>
+          {scene?.kind === 'challenge' ? 'This challenge' : 'This scene'}
+          {scene?.id ? ` · ${scene.id}` : ''} <span className="cnt">template rules</span>
         </>
       }
     >
@@ -156,7 +200,7 @@ export function ThisScene({
             ))}
           </ul>
           <div className="snips">
-            {snippetsOf(scene.template).map((s) => (
+            {snippetsOf(scene.template, scene.kind).map((s) => (
               <button key={s.label} className={`snip ${s.mark}`} onClick={() => run(s.insert)}>
                 {s.label}
               </button>
@@ -168,7 +212,7 @@ export function ThisScene({
           </div>
         </>
       ) : (
-        <p className="hint">Put the cursor in a scene to see its fields.</p>
+        <p className="hint">Put the cursor in a scene{challenges ? ' or a challenge' : ''} to see its fields.</p>
       )}
     </Section>
   );
