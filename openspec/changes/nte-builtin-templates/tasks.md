@@ -46,14 +46,14 @@ Each group is one commit that leaves the tests green.
 
 ## 3. Project: the starting document
 
-- [ ] 3.1 `firstChallenge` in `skeleton.ts`, as design D4.
-- [ ] 3.2 Tests: the whole starting document of each new template; each parses
+- [x] 3.1 `firstChallenge` in `skeleton.ts`, as design D4.
+- [x] 3.2 Tests: the whole starting document of each new template; each parses
       with one scene and one challenge, no `content.unplaced`, and no problem with
       a code starting `meta.`, `section.`, `scene.id.` or `challenge.id.`; the
       texts pinned for the other built-ins unchanged.
-- [ ] 3.3 Tests: on `avventura-nte`, `S1` and `SF1` are found as targets, and both
+- [x] 3.3 Tests: on `avventura-nte`, `S1` and `SF1` are found as targets, and both
       get a row in the appendix and on the board.
-- [ ] 3.4 Project tests green.
+- [x] 3.4 Project tests green.
 
 ## 4. Server and desktop: the default and the list
 

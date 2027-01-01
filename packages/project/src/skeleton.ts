@@ -30,8 +30,9 @@ export const formatOf: Record<Category, string> = {
   'one-shot': 'one-shot',
 };
 
-// The format reads a scene id only with a name after it.
+// The format reads a scene's or a challenge's id only with a name after it.
 const FIRST_SCENE = 'Prima scena';
+const FIRST_CHALLENGE = 'Prima sfida';
 
 // The reactions table's second header: the template has no data for it yet,
 // so the skeleton and the editor's inserts share this one.
@@ -86,9 +87,20 @@ function firstScene(template: AdventureTemplate): string[] {
   return [`### ${template.ids.scene}1. ${FIRST_SCENE}\n`, ...fields, ...requiredCallouts(template, 'scene'), reactions];
 }
 
+// The first challenge, as the first scene: its heading, the fields a challenge
+// needs or should have and the boxes it needs. No column marks, which do
+// nothing in a challenge, and no reactions table.
+function firstChallenge(template: AdventureTemplate): string[] {
+  const fields = (template.challengeFields ?? [])
+    .filter((f) => f.requirement !== 'optional')
+    .map((f) => (f.form === 'inline' ? `**${f.label}:** \n` : `**${f.label}**\n`));
+  return [`### ${template.ids.challenge}1. ${FIRST_CHALLENGE}\n`, ...fields, ...requiredCallouts(template, 'challenge')];
+}
+
 // The prep document a new project starts with, from its template: every
 // section in order, empty; for an adventure or a one-shot, the boxes the
-// strong start needs and one scene with its parts, and a column mark on each
+// strong start needs, one scene with its parts, one challenge where the
+// template has a section for them, and a column mark on each
 // night section and on the revelations label under the overview. A
 // campaign's skeleton has no checks and no marks. The template is the
 // category's latest built-in when not given (avventura@1, campagna@2); one of
@@ -109,6 +121,7 @@ export function skeletonDocument(
       return [heading, `**${template.overview.revelations}**${markOf(template, 'revelations')}\n`];
     }
     if (section.role === 'scenes') return [heading, ...firstScene(template)];
+    if (section.role === 'challenges') return [heading, ...firstChallenge(template)];
     if (section.role === 'strongStart') return [heading, ...requiredCallouts(template, 'strongStart')];
     return [heading];
   });
