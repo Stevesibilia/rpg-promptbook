@@ -175,9 +175,9 @@ test('Claude writes prompts in every category, the drop finds each file its prom
   await page.getByLabel('Name').fill('Turi');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(toast(page)).toHaveText('Write the prompt first: its first words are how its images find it.');
-  await page.getByLabel('Midjourney prompt for the new NPC').fill(TURI);
+  await page.getByLabel('Image prompt for the new NPC').fill(TURI);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(toast(page)).toHaveText('Added NPC · Turi. Copy it into Midjourney.');
+  await expect(toast(page)).toHaveText('Added NPC · Turi.');
   await expect(card(page, 'Turi').locator('.st')).toHaveText('Wanted');
   await expect(tab(page, 'NPCs')).toHaveText(/^NPCs3/);
 
@@ -214,9 +214,9 @@ test('Claude writes prompts in every category, the drop finds each file its prom
 
   // A second scene prompt by hand.
   await sceneRow(page, 'S2').getByRole('button', { name: 'Add image prompt' }).click();
-  await page.getByLabel('Midjourney prompt for S2 · prompt 1').fill('Ruined doctor’s office, 1908, cold dawn light --ar 16:9 --v 8.1');
+  await page.getByLabel('Image prompt for S2 · prompt 1').fill('Ruined doctor’s office, 1908, cold dawn light --ar 16:9 --v 8.1');
   await sceneRow(page, 'S2').getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(toast(page)).toHaveText('Added S2 · prompt 1. Copy it into Midjourney.');
+  await expect(toast(page)).toHaveText('Added S2 · prompt 1.');
   await expect(block(page, 'S2', 1).locator('.prov')).toContainText('edited by you');
 
   // Removing a prompt with images: they wait in the tray.
@@ -320,9 +320,9 @@ test('General images and music: added by hand, found by filename, chosen, remove
   // A General image by hand.
   await page.getByRole('button', { name: 'Add image' }).click();
   await page.getByLabel('Name').fill('Messina dopo il terremoto');
-  await page.getByLabel('Midjourney prompt for the new General image').fill(GENERAL_IMAGE);
+  await page.getByLabel('Image prompt for the new General image').fill(GENERAL_IMAGE);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(toast(page)).toHaveText('Added General · Messina dopo il terremoto. Copy it into Midjourney.');
+  await expect(toast(page)).toHaveText('Added General · Messina dopo il terremoto.');
   await expect(card(page, 'Messina dopo il terremoto').locator('.st')).toHaveText('Wanted');
 
   // A music prompt by hand: no title refused, then Add.
@@ -434,9 +434,9 @@ test('a document with no appendix: PCs work, and the board adds the appendix', a
   await expect(page.getByText('Claude can write them too, from the document: ask for "the PCs of', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Add PC' }).click();
   await page.getByLabel('Name').fill('Rosalia Ferrante');
-  await page.getByLabel('Midjourney prompt for the new PC').fill(ROSALIA);
+  await page.getByLabel('Image prompt for the new PC').fill(ROSALIA);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(toast(page)).toHaveText('Added PC · Rosalia Ferrante. Copy it into Midjourney.');
+  await expect(toast(page)).toHaveText('Added PC · Rosalia Ferrante.');
   await page
     .locator('.board input[type=file]')
     .setInputFiles([0, 1, 2, 3].map((n) => file(midjourneyName(ROSALIA, n), portrait())));

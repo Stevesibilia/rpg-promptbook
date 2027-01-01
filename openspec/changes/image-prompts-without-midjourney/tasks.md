@@ -23,7 +23,7 @@
 
 ## 5. Docs and e2e
 
-- [ ] 5.1 e2e specs that expect «Images · Midjourney» or «Copy it into Midjourney.» expect the image wording.
+- [x] 5.1 e2e specs that expect «Images · Midjourney» or «Copy it into Midjourney.» expect the image wording.
 - [ ] 5.2 `README.md` and `docs/design.md`: the fallback is no longer described.
 
 ## 6. Checks
