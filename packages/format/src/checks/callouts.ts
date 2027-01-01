@@ -12,10 +12,11 @@ const definitionOf = (template: AdventureTemplate, box: CalloutBlock): CalloutDe
 const boxes = (blocks: Block[]): BoxBlock[] =>
   blocks.filter((b): b is BoxBlock => b.kind === 'callout' || b.kind === 'quote');
 
-// Where a box stands: a scene, a sheet, or a section with its role (null for a
+// Where a box stands: a scene, a challenge, a sheet, or a section with its role (null for a
 // section the template gives no role) and its template definition.
 type Where =
   | { kind: 'scene' }
+  | { kind: 'challenge' }
   | { kind: 'sheet' }
   | { kind: 'section'; role: Place | null; definition: SectionDefinition | undefined };
 
@@ -29,6 +30,7 @@ const allowed = (definition: CalloutDefinition, where: Where): boolean =>
 
 const placeName = (template: AdventureTemplate, place: Place): string => {
   if (place === 'scene') return 'scenes';
+  if (place === 'challenge') return 'challenges';
   if (place === 'sheet') return 'sheets';
   if (place === 'anySection') return 'any section';
   const section = template.sections.find((s) => s.role === place);
@@ -36,7 +38,7 @@ const placeName = (template: AdventureTemplate, place: Place): string => {
 };
 
 // Callout counts per place, titles, unknown types, places and plain quotes in
-// scenes.
+// scenes and challenges. A challenge's boxes are not counted.
 export const checkCallouts: Check = ({ model, template }) => {
   const out: Problem[] = [];
   const valid = template.callouts.map(header).join(', ');
@@ -104,11 +106,8 @@ export const checkCallouts: Check = ({ model, template }) => {
     }
   };
 
-  for (const scene of model.scenes) {
-    const sceneId = scene.id ?? undefined;
-    each(scene.boxes, { kind: 'scene' }, sceneId);
-    count(scene.boxes, 'scene', `Scene ${scene.id ?? `"${scene.heading}"`}`, scene.headingRange, sceneId);
-    for (const box of scene.boxes) {
+  const plainQuotes = (list: BoxBlock[], unit: 'scene' | 'challenge', sceneId: string | undefined) => {
+    for (const box of list) {
       if (box.kind !== 'quote') continue;
       const edit = (role: string) => {
         const target = template.callouts.find((c) => c.role === role && !c.meta);
@@ -121,12 +120,24 @@ export const checkCallouts: Check = ({ model, template }) => {
         problem(
           'callout.quote.plain',
           'warning',
-          'Plain quote in a scene: is it a read-aloud or a handout? Mark it with a callout type.',
+          `Plain quote in a ${unit}: is it a read-aloud or a handout? Mark it with a callout type.`,
           box.range,
           { sceneId, ...(fixes.length ? { fixes } : {}) },
         ),
       );
     }
+  };
+
+  for (const scene of model.scenes) {
+    const sceneId = scene.id ?? undefined;
+    each(scene.boxes, { kind: 'scene' }, sceneId);
+    count(scene.boxes, 'scene', `Scene ${scene.id ?? `"${scene.heading}"`}`, scene.headingRange, sceneId);
+    plainQuotes(scene.boxes, 'scene', sceneId);
+  }
+  for (const challenge of model.challenges) {
+    const sceneId = challenge.id ?? undefined;
+    each(challenge.boxes, { kind: 'challenge' }, sceneId);
+    plainQuotes(challenge.boxes, 'challenge', sceneId);
   }
 
   for (const section of model.sections) {

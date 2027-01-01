@@ -4,6 +4,7 @@ import type { AdventureTemplate } from '../template/schema.js';
 import type { Source } from '../parse/source.js';
 import { checkAppendix } from './appendix.js';
 import { checkCallouts } from './callouts.js';
+import { checkChallenges } from './challenges.js';
 import { checkClues } from './clues.js';
 import { checkColumns } from './columns.js';
 import { checkLimits } from './limits.js';
@@ -31,6 +32,7 @@ export const checks: Check[] = [
   checkSections,
   checkColumns,
   checkScenes,
+  checkChallenges,
   checkCallouts,
   checkReferences,
   checkSystem,

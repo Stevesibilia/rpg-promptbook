@@ -37,11 +37,11 @@ that leaves the tests green.
 
 ## 4. A: checks
 
-- [ ] 4.1 `checks/challenges.ts`, registered: duplicate id, missing field,
+- [x] 4.1 `checks/challenges.ts`, registered: duplicate id, missing field,
       missing read-aloud, unknown place, blank line.
-- [ ] 4.2 `checkCallouts` with the place `challenge` and the plain quote; `system.tokens` with the
+- [x] 4.2 `checkCallouts` with the place `challenge` and the plain quote; `system.tokens` with the
       challenge id.
-- [ ] 4.3 Tests: every scenario of the `adventure-format` delta, an unknown
+- [x] 4.3 Tests: every scenario of the `adventure-format` delta, an unknown
       label without a problem, a column mark without a problem.
 
 ## 5. A: appendix, board and targets

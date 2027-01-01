@@ -15,10 +15,7 @@ function paragraphEnd(source: Source, from: number): number {
 export const checkScenes: Check = ({ model, template, source }) => {
   const out: Problem[] = [];
   const seen = new Map<string, Scene>();
-  const knownLabels = template.sceneFields.map((f) => f.label);
-  const run = knownLabels.length
-    ? new RegExp(`^\\*\\*(${knownLabels.map(escapeRegExp).join('|')})(?::|\\*\\*)`)
-    : null;
+  const run = labelRun(template.sceneFields);
 
   for (const scene of model.scenes) {
     const sceneId = scene.id ?? undefined;
@@ -42,7 +39,7 @@ export const checkScenes: Check = ({ model, template, source }) => {
           ),
         );
       }
-      if (run) out.push(...runTogether(source, field, run, sceneId));
+      if (run) out.push(...runTogether(source, field.labelRange.start.offset, `"${field.label}"`, run, sceneId));
     }
 
     for (const definition of template.sceneFields) {
@@ -77,9 +74,21 @@ export const checkScenes: Check = ({ model, template, source }) => {
   return out;
 };
 
-// A second known label on a later line of the same paragraph.
-function runTogether(source: Source, field: SceneField, run: RegExp, sceneId: string | undefined): Problem[] {
-  const from = field.labelRange.start.offset;
+// One of the known labels at the start of a line; null when there are none.
+export function labelRun(definitions: readonly { label: string }[]): RegExp | null {
+  if (definitions.length === 0) return null;
+  return new RegExp(`^\\*\\*(${definitions.map((f) => escapeRegExp(f.label)).join('|')})(?::|\\*\\*)`);
+}
+
+// A known label on a later line of the paragraph that starts at `from`, which
+// the message calls `name`.
+export function runTogether(
+  source: Source,
+  from: number,
+  name: string,
+  run: RegExp,
+  sceneId: string | undefined,
+): Problem[] {
   const paragraph = source.text.slice(from, paragraphEnd(source, from));
   const out: Problem[] = [];
   let offset = 0;
@@ -91,7 +100,7 @@ function runTogether(source: Source, field: SceneField, run: RegExp, sceneId: st
         problem(
           'field.blank-line',
           'error',
-          `"${match[1]}" starts on the line after "${field.label}"; a blank line is missing before it.`,
+          `"${match[1]}" starts on the line after ${name}; a blank line is missing before it.`,
           source.range(start, start + 2 + match[1]!.length),
           { sceneId, fixes: [{ title: 'Add a blank line', edits: [{ from: start, to: start, insert: '\n' }] }] },
         ),
