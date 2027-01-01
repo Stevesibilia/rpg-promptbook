@@ -200,6 +200,9 @@ export interface Reference {
   // The id of the sheet it resolves to. Set by the parser when the name
   // resolves to exactly one sheet; absent when it is unresolved or ambiguous.
   sheet?: string;
+  // The ids of the challenges it resolves to, in the order written, when no
+  // sheet matches: one id, or every id of a list, "S1, S3".
+  challenges?: string[];
 }
 
 export interface AssetImage {

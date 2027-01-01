@@ -30,9 +30,9 @@ that leaves the tests green.
 
 ## 3. A: references
 
-- [ ] 3.1 `Reference.challenges`: one id or a list, after the sheets.
-- [ ] 3.2 `ref.unresolved` and `ref.threat.outside` follow design D3.
-- [ ] 3.3 Tests: one id, a list, a list with an unknown id, a sheet with the
+- [x] 3.1 `Reference.challenges`: one id or a list, after the sheets.
+- [x] 3.2 `ref.unresolved` and `ref.threat.outside` follow design D3.
+- [x] 3.3 Tests: one id, a list, a list with an unknown id, a sheet with the
       same name, a reference inside a challenge; no error in `l-acqua-sale.md`.
 
 ## 4. A: checks

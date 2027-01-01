@@ -1,4 +1,4 @@
-import type { Model, Sheet } from '../model.js';
+import type { Model, Scene, Sheet } from '../model.js';
 import { slug } from './source.js';
 
 const norm = (text: string) => text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -15,13 +15,25 @@ export function findSheets(sheets: Sheet[], target: string): Sheet[] {
   return sheets.filter((s) => norm(s.name) === name || (id !== '' && s.id === id));
 }
 
-// Fills `sheet` on every reference that resolves to exactly one sheet.
+// The ids of the challenges a target names: one id, or several separated by
+// commas. Null unless every one names a challenge.
+function findChallenges(challenges: Scene[], target: string): string[] | null {
+  const ids = target.split(',').map((part) => challenges.find((c) => c.id !== null && norm(c.id) === norm(part))?.id ?? null);
+  return ids.every((id) => id !== null) ? ids : null;
+}
+
+// Fills `sheet` on every reference that resolves to exactly one sheet, and
+// `challenges` on those that match no sheet and name challenges, in scenes and
+// in challenges.
 export function resolveReferences(model: Model): void {
-  for (const scene of model.scenes) {
+  for (const scene of [...model.scenes, ...model.challenges]) {
     for (const reference of scene.references) {
       const found = findSheets(model.sheets, reference.target);
       if (found.length === 1) reference.sheet = found[0]!.id;
       else delete reference.sheet;
+      const challenges = found.length === 0 ? findChallenges(model.challenges, reference.target) : null;
+      if (challenges) reference.challenges = challenges;
+      else delete reference.challenges;
     }
   }
 }
