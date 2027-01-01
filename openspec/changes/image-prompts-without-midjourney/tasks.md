@@ -7,10 +7,10 @@
 
 ## 2. Server
 
-- [ ] 2.1 `mcp/board.ts`: one rules text (decision 2), `imageRules.style` constant, tool descriptions and server instructions reworded, first-words warning and helper removed, flags warning for every account.
-- [ ] 2.2 `images/start.ts`: remove `PromptStyle` and `promptStyleOf` and their callers.
-- [ ] 2.3 `seed.ts`: «Prompt immagini».
-- [ ] 2.4 Tests updated: an account without a key gets `generator` and the flags warning; no test expects `midjourney`.
+- [x] 2.1 `mcp/board.ts`: one rules text (decision 2), `imageRules.style` constant, tool descriptions and server instructions reworded, first-words warning and helper removed, flags warning for every account.
+- [x] 2.2 `images/start.ts`: remove `PromptStyle` and `promptStyleOf` and their callers.
+- [x] 2.3 `seed.ts`: «Prompt immagini».
+- [x] 2.4 Tests updated: an account without a key gets `generator` and the flags warning; no test expects `midjourney`.
 
 ## 3. Project package
 

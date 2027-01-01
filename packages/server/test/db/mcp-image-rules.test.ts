@@ -1,15 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setDocumentText, withLiveDocument } from '../../src/live.js';
-import { promptStyleOf } from '../../src/images/start.js';
 import { FAKE_ATELIER_TOKENS, startFakeAtelier, type FakeAtelier } from './fake-atelier.js';
 import { startFakeOpenRouter, type FakeOpenRouter } from './fake-openrouter.js';
-import { db, ORIGIN, signedIn, startApp, steve, testConfig } from './helpers.js';
+import { ORIGIN, signedIn, startApp, steve } from './helpers.js';
 import { mcpCallTool, mcpInitialize, mcpListTools } from './mcp-helpers.js';
 import { connect as connectClient } from './oauth-helpers.js';
 
-// generator-prompt-rules: the rules Claude writes image prompts by, and the
-// warnings on them, follow the account's generation setting.
+// image-prompts-without-midjourney: the rules Claude writes image prompts by,
+// and the warnings on them, are the same for every account.
 
 let openRouter: FakeOpenRouter;
 let atelier: FakeAtelier;
@@ -44,7 +43,6 @@ interface Setup {
   app: FastifyInstance;
   id: string;
   headers: Record<string, string>;
-  userId: string;
   token: string;
   call(name: string, args?: Record<string, unknown>): ReturnType<typeof mcpCallTool>;
   listTools(): ReturnType<typeof mcpListTools>;
@@ -69,7 +67,6 @@ async function setup(app?: FastifyInstance): Promise<Setup> {
     app: started,
     id,
     headers,
-    userId: user.id,
     token,
     call: (name, args = {}) => mcpCallTool(started, token, name, args),
     listTools: () => mcpListTools(started, token),
@@ -93,60 +90,30 @@ const saveToken = async (s: Setup) =>
     (await s.app.inject({ method: 'PUT', url: '/api/image-generation/atelier-token', headers: s.headers, payload: { token: FAKE_ATELIER_TOKENS.good } })).statusCode,
   ).toBe(200);
 
-const styleOf = async (s: Setup) => (await s.call('get_board', { projectId: s.id })).value.imageRules;
-
-describe('promptStyleOf', () => {
-  it('is midjourney without a secrets key, a credential or a usable Atelier, generator with a key or token', async () => {
-    const s = await setup();
-    const config = testConfig({ openRouterBaseUrl: openRouter.baseUrl, atelierUrl: atelier.url });
-    const style = (c = config) => promptStyleOf(c, db, s.userId);
-    // No credential saved.
-    expect(await style()).toBe('midjourney');
-    await saveKey(s);
-    expect(await style()).toBe('generator');
-    // No secrets key on the server.
-    expect(await style({ ...config, secretsKey: null })).toBe('midjourney');
-    // Another secrets key: the saved key is unreadable.
-    expect(await style({ ...config, secretsKey: Buffer.alloc(32, 99) })).toBe('midjourney');
-    // Atelier chosen: no token yet, no Atelier address, then a token.
-    await chooseProvider(s, 'atelier');
-    expect(await style()).toBe('midjourney');
-    await saveToken(s);
-    expect(await style()).toBe('generator');
-    expect(await style({ ...config, atelierUrl: null })).toBe('midjourney');
-  });
-});
+const rulesOf = async (s: Setup) => (await s.call('get_board', { projectId: s.id })).value.imageRules;
 
 describe('get_board imageRules', () => {
-  it('follows the account: midjourney without a key, generator with one, midjourney again once it is deleted', async () => {
+  it('is the same without a key, with one, and for Atelier', async () => {
     const s = await setup();
-    const without = await styleOf(s);
-    expect(without.style).toBe('midjourney');
-    expect(without.rules).toContain('--ar 16:9 --v 8.1');
+    const without = await rulesOf(s);
+    expect(without.style).toBe('generator');
+    expect(without.rules).toContain('--ar 2:3');
+    expect(without.rules).not.toContain('--v 8.1');
+    expect(without.rules).not.toContain('Midjourney');
+    expect(without.rules).not.toContain('this account');
     await saveKey(s);
-    const withKey = await styleOf(s);
-    expect(withKey.style).toBe('generator');
-    expect(withKey.rules).toContain('--ar 2:3');
-    // D2's text names --v only to forbid it; the Midjourney form is absent.
-    expect(withKey.rules).not.toContain('--v 8.1');
-    expect(withKey.rules).not.toContain('Midjourney prompts');
-    const removed = await s.app.inject({ method: 'DELETE', url: '/api/image-generation/key', headers: s.headers });
-    expect(removed.statusCode).toBeLessThan(300);
-    expect((await styleOf(s)).style).toBe('midjourney');
-  });
-
-  it('is generator for an Atelier token and midjourney for Atelier without one', async () => {
-    const s = await setup();
-    await saveKey(s);
+    expect(await rulesOf(s)).toEqual(without);
     await chooseProvider(s, 'atelier');
-    expect((await styleOf(s)).style).toBe('midjourney');
+    expect(await rulesOf(s)).toEqual(without);
     await saveToken(s);
-    expect((await styleOf(s)).style).toBe('generator');
+    expect(await rulesOf(s)).toEqual(without);
   });
 
-  it('is midjourney on a server without a secrets key', async () => {
+  it('is the same on a server without a secrets key', async () => {
     const s = await setup(await startApp({ openRouterBaseUrl: openRouter.baseUrl, secretsKey: null }));
-    expect((await styleOf(s)).style).toBe('midjourney');
+    const rules = await rulesOf(s);
+    expect(rules.style).toBe('generator');
+    expect(rules.rules).toContain('--ar 2:3');
   });
 });
 
@@ -161,31 +128,27 @@ describe('the descriptions and the instructions', () => {
       expect(description(name), name).not.toContain('--v');
       expect(description(name), name).not.toContain('Midjourney');
     }
-    expect(description('get_board')).toContain('imageRules gives the rules for writing image prompts on this account');
+    expect(description('get_board')).toContain('imageRules gives the rules for writing image prompts, the same for every account');
     const init = await mcpInitialize(s.app, s.token);
     expect(JSON.stringify(init.message)).toContain('Write them with the rules get_board gives in imageRules');
+    for (const all of [JSON.stringify(init.message), JSON.stringify(tools)]) expect(all).not.toContain('Midjourney');
   });
 });
 
-describe('warnings follow the style', () => {
-  it('warns of shared first words for midjourney, and never of flags', async () => {
+describe('the warnings', () => {
+  it.each([
+    ['without a key', false],
+    ['with a key', true],
+  ])('warns of flags other than --ar %s, and never of shared first words', async (_, keyed) => {
     const s = await setup();
-    await s.call('add_image_prompt', { projectId: s.id, category: 'npc', name: 'Padre', prompt: OTHER });
-    const second = await s.call('add_image_prompt', { projectId: s.id, category: 'pc', name: 'Altro', prompt: FLAGGED });
-    expect(second.value.warnings).toHaveLength(1);
-    expect(second.value.warnings[0]).toContain('starts with the same words, so Midjourney’s downloads may match both');
-  });
-
-  it('warns of flags other than --ar for generator, and never of shared first words', async () => {
-    const s = await setup();
-    await saveKey(s);
+    if (keyed) await saveKey(s);
     await s.call('add_image_prompt', { projectId: s.id, category: 'npc', name: 'Padre', prompt: OTHER });
     const added = await s.call('add_image_prompt', { projectId: s.id, category: 'pc', name: 'Altro', prompt: FLAGGED });
     expect(added.isError).toBe(false);
     expect(added.value.warnings).toEqual(['Flags other than --ar are left out of what is sent: --v 8.1 --no text. Say it in words instead.']);
-    // --ar alone: nothing to warn of.
-    const clean = await s.call('add_image_prompt', { projectId: s.id, category: 'handout', name: 'Mappa', prompt: 'a harbour map, inked --ar 3:2' });
-    expect(clean.value.warnings).toEqual([]);
+    // --ar alone: nothing to warn of, also when the first words are shared.
+    const same = await s.call('add_image_prompt', { projectId: s.id, category: 'handout', name: 'Foto', prompt: OTHER });
+    expect(same.value.warnings).toEqual([]);
     // update_image_prompt and set_scene_prompts too.
     const updated = await s.call('update_image_prompt', { projectId: s.id, id: added.value.prompt.id, prompt: 'portrait --v 8.1' });
     expect(updated.value.warnings).toEqual(['Flags other than --ar are left out of what is sent: --v 8.1. Say it in words instead.']);
