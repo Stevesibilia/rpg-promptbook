@@ -18,8 +18,8 @@
 
 ## 4. Web
 
-- [ ] 4.1 Remove `PromptWording` and `Generation.wording`; components use the image wording (decision 4).
-- [ ] 4.2 Tests updated: `prompt-wording.test.ts` goes or becomes a test that an account without a key sees the image wording.
+- [x] 4.1 Remove `PromptWording` and `Generation.wording`; components use the image wording (decision 4).
+- [x] 4.2 Tests updated: `prompt-wording.test.ts` goes or becomes a test that an account without a key sees the image wording.
 
 ## 5. Docs and e2e
 

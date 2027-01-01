@@ -185,16 +185,16 @@ describe('the words of a campaign', () => {
       'Write the image and music prompts for the board of «Kulthos»: general images and music, portraits of the PCs and NPCs, and the handouts',
     );
     const html = renderToStaticMarkup(
-      createElement(MemoryRouter, null, createElement(ClaudeCard, { title: 'Kulthos', whole: 'campaign', wording: 'midjourney', onToast: () => {} })),
+      createElement(MemoryRouter, null, createElement(ClaudeCard, { title: 'Kulthos', whole: 'campaign', onToast: () => {} })),
     );
     const text = textOf(html);
     expect(text).toContain(
-      'Claude reads the campaign and writes General images and music for it, like a cover and a main theme, and Midjourney prompts for the PCs, the NPCs and the handouts. Ask in a chat on claude.ai:',
+      'Claude reads the campaign and writes General images and music for it, like a cover and a main theme, and image prompts for the PCs, the NPCs and the handouts. Ask in a chat on claude.ai:',
     );
     expect(text).not.toMatch(/scene/);
     const adventure = textOf(
       renderToStaticMarkup(
-        createElement(MemoryRouter, null, createElement(ClaudeCard, { title: 'Sabaoth', whole: 'adventure', wording: 'midjourney', onToast: () => {} })),
+        createElement(MemoryRouter, null, createElement(ClaudeCard, { title: 'Sabaoth', whole: 'adventure', onToast: () => {} })),
       ),
     );
     expect(adventure).toContain('one Suno prompt per scene');

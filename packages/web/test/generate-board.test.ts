@@ -72,7 +72,6 @@ function render(prompt: ShownPrompt, gen: Partial<Generation> = {}, part?: React
     user: 'u1',
     offline: false,
     status: ready(),
-    wording: 'image',
     retryStatus: () => {},
     checkStatus: () => {},
     projectTitle: "L'Ancora di Sabaoth",

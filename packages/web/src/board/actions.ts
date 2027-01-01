@@ -1,4 +1,3 @@
-import type { PromptWording } from './generate.js';
 import {
   addImagePrompt,
   addMusicPrompt,
@@ -271,17 +270,14 @@ export const EMPTY_PROMPT = 'Write the prompt first: its first words are how its
 
 export const FULL = `The project holds ${CAPS.imagePrompts} image prompts, the most it can.`;
 
-// A new prompt from the Add editor, as the user's: «Added S1 · prompt 3.
-// Copy it into Midjourney.», «Added NPC · Padre Anselmo. …»; nothing added
-// when the project is full. The caller checks the text first; an empty name
-// becomes «New NPC».
+// A new prompt from the Add editor, as the user's: «Added S1 · prompt 3.»,
+// «Added NPC · Padre Anselmo.»; nothing added when the project is full. The
+// caller checks the text first; an empty name becomes «New NPC».
 export function addPrompt(
   doc: Y.Doc,
   target: { category: 'scene'; sceneId: string } | { category: NamedCategory; name: string },
   prompt: string,
-  wording: PromptWording = 'midjourney',
 ): { added: boolean; said: string } {
-  const copy = wording === 'image' ? '' : ' Copy it into Midjourney.';
   if (readImagePrompts(doc).length >= CAPS.imagePrompts) return { added: false, said: FULL };
   if (target.category === 'scene') {
     const entry = addImagePrompt(doc, { category: 'scene', sceneId: target.sceneId, prompt }, 'user');
@@ -289,11 +285,11 @@ export function addPrompt(
       readImagePrompts(doc)
         .filter((p) => p.category === 'scene' && p.sceneId === target.sceneId)
         .findIndex((p) => p.id === entry.id) + 1;
-    return { added: true, said: `Added ${target.sceneId} · prompt ${n}.${copy}` };
+    return { added: true, said: `Added ${target.sceneId} · prompt ${n}.` };
   }
   const name = target.name || newName(target.category);
   addImagePrompt(doc, { category: target.category, name, prompt }, 'user');
-  return { added: true, said: `Added ${categoryText[target.category].one} · ${name}.${copy}` };
+  return { added: true, said: `Added ${categoryText[target.category].one} · ${name}.` };
 }
 
 // Save in a prompt's editor, as the user's, dated now; an empty name becomes

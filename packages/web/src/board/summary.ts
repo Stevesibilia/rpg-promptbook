@@ -10,7 +10,6 @@ import {
   type NamedCategory,
   type PromptRow,
 } from 'promptbook-project';
-import type { PromptWording } from './generate.js';
 
 // The board's labels, summary line, filters and tabs (asset-board specs,
 // status per half; image-categories design decision 7): counts per tab and
@@ -110,7 +109,7 @@ export const categoryText: Record<'scene', CategoryText> & Record<NamedCategory,
     one: 'PC',
     add: 'Add PC',
     empty: 'No PCs yet',
-    what: 'Portraits of the player characters, one prompt each: a name, then a Midjourney prompt.',
+    what: 'Portraits of the player characters, one prompt each: a name, then an image prompt.',
     example: 'Rosalia Ferrante',
   },
   npc: {
@@ -118,7 +117,7 @@ export const categoryText: Record<'scene', CategoryText> & Record<NamedCategory,
     one: 'NPC',
     add: 'Add NPC',
     empty: 'No NPCs yet',
-    what: 'Portraits of the people the PCs meet, one prompt each: a name, then a Midjourney prompt.',
+    what: 'Portraits of the people the PCs meet, one prompt each: a name, then an image prompt.',
     example: 'Padre Anselmo',
   },
   handout: {
@@ -126,17 +125,15 @@ export const categoryText: Record<'scene', CategoryText> & Record<NamedCategory,
     one: 'Handout',
     add: 'Add handout',
     empty: 'No handouts yet',
-    what: 'Props you hand to the players, like letters, maps and posters. One prompt each: a name, then a Midjourney prompt.',
+    what: 'Props you hand to the players, like letters, maps and posters. One prompt each: a name, then an image prompt.',
     example: 'Lettera di Salvi',
   },
 };
 
 // A named category's words on the board: on a campaign, General speaks of
 // the campaign and its example name is a campaign's.
-export function namedText(category: NamedCategory, whole: Whole, wording: PromptWording = 'midjourney'): NamedText {
-  const base = categoryText[category];
-  // «…a name, then a Midjourney prompt.» (generator-prompt-rules D10)
-  const text = wording === 'image' ? { ...base, what: base.what.replace('a Midjourney prompt.', 'an image prompt.') } : base;
+export function namedText(category: NamedCategory, whole: Whole): NamedText {
+  const text = categoryText[category];
   if (category !== 'general' || whole !== 'campaign') return text;
   return {
     ...text,

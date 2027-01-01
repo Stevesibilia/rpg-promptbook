@@ -236,17 +236,6 @@ export function missingCredential(status: ImageGenerationStatus): string | null 
   return status.key ? null : noCredential('openrouter');
 }
 
-// The words the board uses for an image prompt (generator-prompt-rules D8):
-// 'midjourney' only when the account is known to have no way to generate,
-// the status read and the server not configured or the chosen provider
-// without its credential. Unknown (loading, failed, offline) reads as
-// 'image'.
-export type PromptWording = 'midjourney' | 'image';
-
-export function promptWording(status: ImageGenerationStatus | null): PromptWording {
-  return status !== null && (!status.configured || missingCredential(status) !== null) ? 'midjourney' : 'image';
-}
-
 // What the panel asks for when the chosen provider has no credential.
 export const noCredential = (provider: ImageProvider): string =>
   provider === 'atelier'
