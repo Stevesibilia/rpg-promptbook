@@ -1,9 +1,9 @@
 ## 1. Spec deltas
 
-- [ ] 1.1 `specs/connector/spec.md`: add the MODIFIED requirement «Adding an image prompt» (copy the whole current requirement; apply design decision 3 to its text and scenarios), and the same for the requirement that covers `update_image_prompt` if it names the style.
-- [ ] 1.2 `specs/asset-board/spec.md`: add one MODIFIED block for every requirement of the current spec that quotes the Midjourney wording (design decision 4), copying the whole requirement and changing the quoted words only. Leave «Midjourney images find their prompt», the help panel requirement and the «text before its first Midjourney flag» requirement as they are.
-- [ ] 1.3 `specs/projects/spec.md`: MODIFIED requirement holding the built-in to-do defaults, with «Prompt immagini».
-- [ ] 1.4 `npx --yes @fission-ai/openspec@1.3.1 validate image-prompts-without-midjourney --strict` passes.
+- [x] 1.1 `specs/connector/spec.md`: add the MODIFIED requirement «Adding an image prompt» (copy the whole current requirement; apply design decision 3 to its text and scenarios), and the same for the requirement that covers `update_image_prompt` if it names the style. Also «Board tool descriptions», which said that the rules follow the account's generation setting.
+- [x] 1.2 `specs/asset-board/spec.md`: add one MODIFIED block for every requirement of the current spec that quotes the Midjourney wording (design decision 4), copying the whole requirement and changing the quoted words only. Leave «Midjourney images find their prompt», the help panel requirement and the «text before its first Midjourney flag» requirement as they are.
+- [x] 1.3 `specs/projects/spec.md`: MODIFIED requirement holding the built-in to-do defaults, with «Prompt immagini».
+- [x] 1.4 `npx --yes @fission-ai/openspec@1.3.1 validate image-prompts-without-midjourney --strict` passes.
 
 ## 2. Server
 
