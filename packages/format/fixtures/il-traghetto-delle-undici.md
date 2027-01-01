@@ -26,10 +26,10 @@ Le undici famiglie coltivano la riva da prima che ci fosse un catasto. Ferri vuo
 
 ## A colpo d'occhio
 
-| Dove         | Quando            | Che cosa c'è in gioco       |
-| ------------ | ----------------- | --------------------------- |
-| Il pontile   | dalle dieci       | chi sale, e con quale scusa |
-| Il traghetto | dalle undici a mezzanotte | il registro nella bara |
+| Dove         | Quando                    | Che cosa c'è in gioco       |
+| ------------ | ------------------------- | --------------------------- |
+| Il pontile   | dalle dieci               | chi sale, e con quale scusa |
+| Il traghetto | dalle undici a mezzanotte | il registro nella bara      |
 
 **Rivelazioni** {laterale}
 
@@ -61,10 +61,10 @@ Chiedete a ogni eroe perché deve essere dall'altra parte prima dell'alba.
 
 ## Mappa delle scene
 
-| #   | Scena               | Quando            |
-| --- | ------------------- | ----------------- |
-| S1  | Il pontile          | dalle dieci       |
-| S2  | In mezzo al fiume   | dalle undici      |
+| #   | Scena             | Quando       |
+| --- | ----------------- | ------------ |
+| S1  | Il pontile        | dalle dieci  |
+| S2  | In mezzo al fiume | dalle undici |
 
 ## Regole al tavolo
 
@@ -115,10 +115,10 @@ Ogni volta che un eroe esce di scena sul traghetto, il fiume si prende anche una
 - Un portatore ubriaco racconta a voce alta del peso della bara.
 - Oreste rifiuta un passeggero: la barca è già troppo carica.
 
-| Se i PG…                 | Allora…                                         |
-| ------------------------ | ----------------------------------------------- |
-| avvertono Amalia         | lei chiede loro di stare vicino alla bara       |
-| trattengono Nerio a riva | lui sale all'ultimo, saltando, e se ne ricorda  |
+| Se i PG…                 | Allora…                                        |
+| ------------------------ | ---------------------------------------------- |
+| avvertono Amalia         | lei chiede loro di stare vicino alla bara      |
+| trattengono Nerio a riva | lui sale all'ultimo, saltando, e se ne ricorda |
 
 **Se deragliano:** chi resta a terra vede la lanterna fermarsi a metà del fiume, e sul pontile c'è ancora una barca a remi.
 
@@ -213,11 +213,11 @@ Se il cavo si spezza, la corrente porta il traghetto al banco di ghiaia in meno 
 
 ## PNG
 
-| PNG             | Vuole                               | Teme                            |
-| --------------- | ----------------------------------- | ------------------------------- |
-| Amalia Galvani  | portare il registro a un giudice    | che qualcuno muoia per lei      |
-| Nerio Costa     | tornare da Ferri con il registro    | l'acqua: non sa nuotare         |
-| Oreste          | saldare il debito con il notaio     | che il cavo non regga           |
+| PNG            | Vuole                            | Teme                       |
+| -------------- | -------------------------------- | -------------------------- |
+| Amalia Galvani | portare il registro a un giudice | che qualcuno muoia per lei |
+| Nerio Costa    | tornare da Ferri con il registro | l'acqua: non sa nuotare    |
+| Oreste         | saldare il debito con il notaio  | che il cavo non regga      |
 
 ## Prima della sessione
 
