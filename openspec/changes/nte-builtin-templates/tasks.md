@@ -102,17 +102,17 @@ Each group is one commit that leaves the tests green.
 
 ## 7. E2e
 
-- [ ] 7.1 `challenges.spec.ts` on the built-in for the outline, the insert menu
+- [x] 7.1 `challenges.spec.ts` on the built-in for the outline, the insert menu
       and the PDF, without database rows.
-- [ ] 7.2 Its last test duplicates the built-in through the app, edits and saves
+- [x] 7.2 Its last test duplicates the built-in through the app, edits and saves
       the copy, and holds the check of a template that arrives late; the unused
       helpers of `open-world.ts` go.
-- [ ] 7.3 New project from each of the two templates: the System field, the
+- [x] 7.3 New project from each of the two templates: the System field, the
       preview, the document and the template in the status bar.
-- [ ] 7.4 «Make default» on «Open world Not the End»: marked after a reload,
+- [x] 7.4 «Make default» on «Open world Not the End»: marked after a reload,
       preselected in the dialog; the spec puts the default back.
-- [ ] 7.5 A reference to a challenge chosen from the completion.
-- [ ] 7.6 Web and desktop built, then the changed specs green.
+- [x] 7.5 A reference to a challenge chosen from the completion.
+- [x] 7.6 Web and desktop built, then the changed specs green.
 
 ## 8. Docs, proofs and final checks
 
