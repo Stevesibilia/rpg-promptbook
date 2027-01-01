@@ -182,6 +182,11 @@ Reason: Claude writes challenges as it writes scenes, with the same guards.
 - `field()` finds an inline field's text by counting back from the end of its
   range. In a challenge the range also covers the blocks after the text, so
   the offset must come from the text, not from the end of the range.
+  Amended at build: the model does not keep where that text ends, so the
+  references of a challenge's inline field are found by their text
+  (`linkByText`), which now reads each target whole, as the parser does: «S1»
+  is never found inside «S1, S3» or «S10». Sheets are found the same way, and
+  Sabaoth's bytes do not change.
 
 Reason: the input decides what goes where and the template only prints it
 (`adventure-document-order`, decision 6).
@@ -197,7 +202,9 @@ Reason: the input decides what goes where and the template only prints it
 3. With a `where` field or a side box, `columns-part`. The main column holds
    the fields in order, the handouts and the boxes. A block field
    prints its label as `h3` and then its blocks; an inline field prints its
-   label in bold, its text, and then its blocks. The side column holds «Dove»
+   label, its text, and then its blocks. Amended at build: the label is in the
+   small upper-case style of the mockup, as «In gioco» is on a scene, not in
+   bold. The side column holds «Dove»
    as a small label with its text, then the side boxes.
 4. Without either, the main column prints full width.
 
