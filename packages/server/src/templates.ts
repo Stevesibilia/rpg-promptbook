@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
-  defaultTemplateRef,
+  defaultBuiltin,
   defineTemplate,
   implicitTemplateRef,
   inheritUids,
@@ -126,8 +126,9 @@ export async function latestTemplate(db: Queryable, userId: string, id: string):
 
 // The template a new project starts from (design decision 6): the one asked
 // for, which must be the account's or a built-in and of the category's kind
-// (else template_unknown); else the kind's default from the settings at its
-// latest version; else the kind's built-in.
+// (else template_unknown); else the kind's default from the settings, one of
+// the account's or a built-in, at its latest version; else the kind's own
+// built-in.
 export async function templateForNewProject(
   db: Queryable,
   userId: string,
@@ -143,13 +144,10 @@ export async function templateForNewProject(
     }
     return found;
   }
-  const builtin = resolveTemplate(defaultTemplateRef(kind))!;
   const id = settings.defaultTemplates[kind];
-  // A built-in's id (its latest version, the kind's default), or a value no
-  // client writes.
-  if (!TEMPLATE_ID.test(id)) return builtin;
-  const latest = await latestTemplate(db, userId, id);
-  return latest?.kind === kind ? latest : builtin;
+  // Any other id is a built-in's, or a value no client writes.
+  const own = TEMPLATE_ID.test(id) ? await latestTemplate(db, userId, id) : null;
+  return own?.kind === kind ? own : defaultBuiltin(kind, id);
 }
 
 // The account's projects per "<id>@<version>", built-ins included; a row

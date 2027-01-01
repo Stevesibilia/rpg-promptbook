@@ -57,22 +57,22 @@ Each group is one commit that leaves the tests green.
 
 ## 4. Server and desktop: the default and the list
 
-- [ ] 4.1 `templateForNewProject` in `server/src/templates.ts` (lines 146 to 152)
+- [x] 4.1 `templateForNewProject` in `server/src/templates.ts` (lines 146 to 152)
       reads a built-in id with `defaultBuiltin`; its comments follow.
-- [ ] 4.2 `templateForNewProject` in `desktop/src/main/templates.ts` (lines 65 to 72) does the same after the cached templates.
-- [ ] 4.3 `defaultIds` in `server/src/mcp/templates.ts` (lines 80 to 88) does the
+- [x] 4.2 `templateForNewProject` in `desktop/src/main/templates.ts` (lines 65 to 72) does the same after the cached templates.
+- [x] 4.3 `defaultIds` in `server/src/mcp/templates.ts` (lines 80 to 88) does the
       same.
-- [ ] 4.4 `list_templates`: `system` on every entry, and the four built-ins in
+- [x] 4.4 `list_templates`: `system` on every entry, and the four built-ins in
       its description (line 244).
-- [ ] 4.5 Server tests: a project created without a template when the default is
+- [x] 4.5 Server tests: a project created without a template when the default is
       each new built-in, over REST and with `create_project`; a default of the
       wrong kind or unknown; the new list in `mcp-templates.test.ts`, with
       `system` and `default`; `add_challenge` and `add_scene` on a new
       `avventura-nte` project give SF2 and S2; a copy of `open-world-nte` keeps
       the challenge settings through a save.
-- [ ] 4.6 Desktop tests: a project created offline with a built-in default, and
+- [x] 4.6 Desktop tests: a project created offline with a built-in default, and
       with an own default as before.
-- [ ] 4.7 Server tests with `TEST_DATABASE_URL` on a throwaway Postgres, and
+- [x] 4.7 Server tests with `TEST_DATABASE_URL` on a throwaway Postgres, and
       desktop tests, green.
 
 ## 5. Web: the default and the dialog

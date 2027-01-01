@@ -1,6 +1,7 @@
 import {
   builtinTemplates,
   builtinVersions,
+  defaultBuiltin,
   latestBuiltin,
   patchTemplate,
   resolveTemplate,
@@ -78,14 +79,18 @@ export async function refOf(kit: ToolKit, ref: { id: string; version?: number | 
 }
 
 // The template the account's settings make the default for its kind: one of
-// the account's when the setting names it, else the kind's built-in.
+// the account's when the setting names it, else the built-in it names, else
+// the kind's own.
 function defaultIds(settings: Pick<Settings, 'defaultTemplates'>, own: readonly { id: string; kind: string }[]) {
   return (kind: Template['kind']) => {
     const id = settings.defaultTemplates[kind];
     if (own.some((t) => t.id === id && t.kind === kind)) return id;
-    return builtinTemplates.find((t) => t.kind === kind)!.id;
+    return defaultBuiltin(kind, id).id;
   };
 }
+
+// The game system a template names; a campaign's names none.
+const systemOf = (t: Template) => (t.kind === 'adventure' ? (t.system ?? null) : null);
 
 // The body patch_template saves: the base version with the changes made.
 function patched(base: Template, changes: readonly TemplateChangeRequest[]): Record<string, unknown> {
@@ -241,7 +246,7 @@ export function registerTemplateTools(kit: ToolKit): void {
 
   tool(
     'list_templates',
-    'List the document templates you can use: the built-ins («Avventura» for adventures and one-shots, «Campagna» for campaigns), read-only, then your own by name, each at its latest version with every version’s note, whether it is your default for its kind, and how many projects use it (the bin included).',
+    'List the document templates you can use: the built-ins, read-only (for adventures and one-shots «Avventura», a chain of scenes for any game, «Open world Not the End», places and challenges in any order, and «Avventura Not the End», a chain of scenes with challenges; for campaigns «Campagna»), then your own by name, each at its latest version with every version’s note, its game system (null when it names none), whether it is your default for its kind, and how many projects use it (the bin included).',
     { title: 'List templates', readOnly: true, idempotent: true },
     { kind: z.enum(['adventure', 'campaign']).optional().describe('Only adventure or campaign templates.') },
     async (args) => {
@@ -264,6 +269,7 @@ export function registerTemplateTools(kit: ToolKit): void {
           id: t.id,
           name: t.name,
           kind: t.kind,
+          system: systemOf(t),
           version: t.version,
           builtin: true,
           copiedFrom: null,
@@ -279,6 +285,7 @@ export function registerTemplateTools(kit: ToolKit): void {
             id: latest.id,
             name: latest.name,
             kind: latest.kind,
+            system: systemOf(latest),
             version: latest.version,
             builtin: false,
             copiedFrom: latest.copiedFrom ?? null,
