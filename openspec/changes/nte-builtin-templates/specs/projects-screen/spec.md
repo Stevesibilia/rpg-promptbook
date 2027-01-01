@@ -14,7 +14,8 @@ in System, the field SHALL follow the template: a template the user picks that
 names a game system SHALL fill it with that system; otherwise it SHALL hold the
 settings' system, or the template's when the settings name none. What the user
 typed SHALL never be changed. The preview and the project SHALL use the system
-the field shows.
+the field shows; with the field emptied they SHALL use the template's system,
+else the settings', as the server chooses it.
 
 #### Scenario: Preview follows the category
 
