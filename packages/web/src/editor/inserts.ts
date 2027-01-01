@@ -266,8 +266,8 @@ function inChallenges(model: Model, template: AdventureTemplate, pos: number): b
 function challengeGap(lines: Lines, challenge: Scene, template: AdventureTemplate, label: string | null): Gap {
   if (label === null) return after(lines, challenge.headingRange.end.offset);
   const order = (template.challengeFields ?? []).map((f) => f.label);
-  for (const before of order.slice(0, Math.max(0, order.indexOf(label))).reverse()) {
-    const field = challenge.fields.find((f) => f.label === before);
+  for (const earlier of order.slice(0, Math.max(0, order.indexOf(label))).reverse()) {
+    const field = challenge.fields.find((f) => f.label === earlier);
     if (field) return after(lines, field.range.end.offset);
   }
   const first = challenge.fields[0];
