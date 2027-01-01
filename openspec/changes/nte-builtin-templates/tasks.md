@@ -31,17 +31,17 @@ Each group is one commit that leaves the tests green.
 
 ## 2. Layout: no overview
 
-- [ ] 2.1 `input.ts` as design D9: `overviewTitle` null without the role, whether
+- [x] 2.1 `input.ts` as design D9: `overviewTitle` null without the role, whether
       the night prints passed apart, the footer's name and `night.from` from the
       first night part that prints.
-- [ ] 2.2 Tests: «L'acqua sale» on `open-world-nte` builds with no error, prints
+- [x] 2.2 Tests: «L'acqua sale» on `open-world-nte` builds with no error, prints
       «Voce d'apertura», «Dettagli dell'indagine» and «Contesto» in that order
       from the cover, «Se nessuno interviene» heads its page and its footer, and
       «A colpo d'occhio» is nowhere; a template that leaves its overview out keeps
       the heading.
-- [ ] 2.3 Tests: a document on `avventura-nte` prints S1 and SF1 on their pages
+- [x] 2.3 Tests: a document on `avventura-nte` prints S1 and SF1 on their pages
       with their tabs, and a link from S1 to SF1.
-- [ ] 2.4 The four hashes of Sabaoth in `own-sections.test.ts` unchanged, else
+- [x] 2.4 The four hashes of Sabaoth in `own-sections.test.ts` unchanged, else
       stop and report. Layout tests green.
 
 ## 3. Project: the starting document

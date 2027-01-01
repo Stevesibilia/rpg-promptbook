@@ -260,7 +260,8 @@ export interface LayoutInput {
   night: {
     from: number;
     // «A colpo d'occhio» prints even when the document lacks it, unless the
-    // night has nothing else to print.
+    // night has nothing else to print; null too when the template has no
+    // overview, and the page then starts with its first part.
     overviewTitle: string | null;
     overview: LayoutPart | null;
     // The night parts, each printed in its column (design A5, A6).
@@ -759,6 +760,8 @@ type Parts = Pick<LayoutInput, 'cover' | 'night' | 'start' | 'rules' | 'referenc
 function piecesOf(
   slots: Map<Slot, LayoutOwnSection[]>,
   { cover, night, start, rules, references }: Parts,
+  // What the footer names on the night; null when the night does not print.
+  nightTitle: string | null,
   sheetsFrom: number | null,
   sceneIds: (string | null)[],
   challengeIds: (string | null)[],
@@ -767,7 +770,7 @@ function piecesOf(
   const { clues, npcs, sheets, sheetsTitle, pregenerated, before } = references;
   const prints: Record<Slot, boolean> = {
     opening: true,
-    night: night.overviewTitle !== null,
+    night: nightTitle !== null,
     start: start.strongStart !== null || start.sceneMap !== null,
     rules: rules !== null,
     scenes: sceneIds.length > 0,
@@ -894,7 +897,7 @@ function piecesOf(
       add({ kind: slot, part: opens('cover', cover.from, 'Cover', false), mark: { tab, section: openingTab }, own });
     } else if (slot === 'night') {
       const newPage = !(emptyOpening && pieces.length === 1);
-      add({ kind: slot, part: opens(slot, night.from, openingTab, newPage), mark: mark(night.overviewTitle ?? openingTab), own });
+      add({ kind: slot, part: opens(slot, night.from, openingTab, newPage), mark: mark(nightTitle ?? openingTab), own });
     } else if (slot === 'start' && prints.start) {
       const title = (start.strongStart ?? start.sceneMap)!.title;
       add({ kind: slot, part: opens(slot, start.from, 'Inizio'), mark: mark(title), own });
@@ -1124,9 +1127,16 @@ export function toLayoutInput(
     synopsis: part(synopsis),
     backstory: part(backstory),
   };
+  // A template without an overview has no heading for the night: the page
+  // starts with the part that prints first, which names the footer too
+  // (nte-builtin-templates design decision 9).
+  const overviewSection = template.sections.find((s) => s.role === 'overview');
+  const overviewTitle = nightPrints && overviewSection ? (overviewSection.heading ?? overviewSection.name) : null;
+  const firstName = nightMain[0] ?? nightSide[0];
+  const firstPart = !overviewSection && firstName ? nightParts[firstName] : null;
   const night = {
-    from: from(overview, role('reminders')),
-    overviewTitle: nightPrints ? headingOf(template, 'overview', "A colpo d'occhio") : null,
+    from: firstPart?.from ?? from(overview, role('reminders')),
+    overviewTitle,
     ...nightParts,
     main: nightMain,
     side: nightSide,
@@ -1138,6 +1148,7 @@ export function toLayoutInput(
   const { pieces, tabs, sceneTabs, challengeTabs } = piecesOf(
     slotsOf(template, model),
     { cover, night, start: startPage, rules: rulesPage, references },
+    overviewTitle ?? firstPart?.title ?? null,
     sheets?.range.start.offset ?? null,
     scenes.map((s) => s.id),
     challenges.map((c) => c.id),
