@@ -28,6 +28,6 @@
 
 ## 6. Checks
 
-- [ ] 6.1 Typecheck, and the test suites of format, layout, project, server (with a throwaway Postgres), web and desktop.
-- [ ] 6.2 e2e suite.
-- [ ] 6.3 `grep -rIn -i midjourney packages/*/src` lists only the file-name matching (`project/src/match.ts`, `project/src/images.ts`, `web/src/board/MatchHelp.tsx`, `web/src/board/intake.ts` and what they need).
+- [x] 6.1 Typecheck, and the test suites of format, layout, project, server (with a throwaway Postgres), web and desktop.
+- [x] 6.2 e2e suite.
+- [x] 6.3 `grep -rIn -i midjourney packages/*/src` lists only the file-name matching (`project/src/match.ts`, `project/src/images.ts`, `web/src/board/MatchHelp.tsx`, `web/src/board/intake.ts` and what they need).
