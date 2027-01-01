@@ -161,7 +161,7 @@ defaults for author, copyright, licence and system, and the defaults for
 Generate: a model (GPT Image 2.6 or Nano Banana 2.1) and a number of images
 from 1 to 4. A new user's settings SHALL start from built-in defaults: for
 adventures and one-shots «Scrivere le scene», «Schede dei PNG», «Prompt
-Midjourney», «Immagini scelte», «Prompt Suno», «Brani scelti», «PDF per il
+immagini», «Immagini scelte», «Prompt Suno», «Brani scelti», «PDF per il
 tavolo», «Export CueBard», «Rilettura»; for campaigns «Fronti e minacce»,
 «PNG ricorrenti», «Mappa», «Fili aperti dopo ogni sessione», «Rileggere le
 note prima di giocare»; for Generate GPT Image 2.6 and 2 images. Settings

@@ -414,8 +414,8 @@ and SHALL store no snapshot: prompts are not versioned.
 
 The board tools' descriptions SHALL give the shared core of the image prompt
 rules (English, most important first, concrete words, no quality tokens, one
-idea per prompt) and SHALL say that the rest follows the account's
-generation setting and is read from `get_board`'s `imageRules`. They SHALL
+idea per prompt) and SHALL say that the rest of the rules is read
+from `get_board`'s `imageRules`, the same for every account. They SHALL
 give the Suno rules: prompts in English with 4 to 7 style descriptors,
 lyrics of meta tags ending `[End]`, instrumental unless asked; and a music
 title unique in the project, scenes and General together, since it becomes
@@ -428,7 +428,8 @@ NPCs and Handouts, and General music for the whole campaign.
 #### Scenario: Rules in the description
 
 - **WHEN** a client reads `add_image_prompt`'s description
-- **THEN** it names `imageRules` and `get_board`, and no `--v`
+- **THEN** it names `imageRules` and `get_board`, and no `--v`, and does not name
+  Midjourney
 
 #### Scenario: Music rules
 
@@ -450,10 +451,9 @@ snapshot. It SHALL take a category (`scene`, `general`, `pc`, `npc` or
 prompt, and append it to its scene or category, marked as Claude's and
 dated now. It SHALL refuse the category `scene` on a campaign
 (`not_an_adventure`) and a scene id with no appendix row (`unknown_scene`).
-For an account of the `midjourney` style, a prompt whose first words are
-another prompt's SHALL be written with a warning naming that prompt. For an
-account of the `generator` style, a prompt with flags other than `--ar`
-SHALL be written with a warning that they are left out of what is sent.
+For every account, a prompt with flags other than `--ar` SHALL be written
+with a warning that they are left out of what is sent. A prompt whose first
+words are another prompt's SHALL be written with no warning.
 
 #### Scenario: NPC added
 
@@ -489,25 +489,25 @@ SHALL be written with a warning that they are left out of what is sent.
 
 #### Scenario: Same first words
 
-- **WHEN** an account with no key saved adds the NPC Za' Nina with a prompt
+- **WHEN** Claude adds the NPC Za' Nina with a prompt
   starting «portrait of an old Sicilian fisherwoman singing» while S4's
   prompt 2 starts the same
-- **THEN** the prompt is written and the answer warns that its downloads may
-  match both
+- **THEN** the prompt is written and the answer holds no warning
 
-#### Scenario: Midjourney flags on a generating account
+#### Scenario: Flags other than --ar
 
-- **WHEN** an account whose OpenRouter key is saved adds a prompt ending
+- **WHEN** an account, with or without a key saved, adds a prompt ending
   `--ar 2:3 --v 8.1`
 - **THEN** the prompt is written and the answer warns «Flags other than --ar
-  are left out of what is sent: --v 8.1. Say it in words instead.», and no
-  first-words warning is given
+  are left out of what is sent: --v 8.1. Say it in words instead.»
 
 ### Requirement: Changing or removing an image prompt
 
 `update_image_prompt` and `remove_image_prompt` SHALL need edit access, count
 as writes and store no snapshot. `update_image_prompt` SHALL take a prompt id
-and a new text, a new name (not for a scene prompt), or both.
+and a new text, a new name (not for a scene prompt), or both, and a new text
+with flags other than `--ar` SHALL be written with the warning of
+`add_image_prompt`, for every account.
 `remove_image_prompt` SHALL take a prompt id, remove the prompt and send its
 images to the Unmatched tray, deleting no file. An id that names no prompt
 SHALL answer `unknown_prompt`.
@@ -518,6 +518,13 @@ SHALL answer `unknown_prompt`.
   images
 - **THEN** S1 keeps its other prompts, the four images wait in Unmatched, and
   the answer says 4 images moved to Unmatched
+
+#### Scenario: New text with flags
+
+- **WHEN** an account with no key saved changes a prompt's text to one ending
+  `--ar 2:3 --v 8.1`
+- **THEN** the text is written and the answer warns «Flags other than --ar are
+  left out of what is sent: --v 8.1. Say it in words instead.»
 
 #### Scenario: Read scope
 
@@ -900,14 +907,12 @@ SHALL carry the same sentence as in the app.
 
 ### Requirement: Image prompt rules follow the generation setting
 
-The server SHALL give each account a prompt style: `generator` when the
-image provider chosen in its Settings has its key or token saved, readable,
-and usable by this server; `midjourney` otherwise. `get_board` SHALL answer
-`imageRules` with the style and the rules for it. The generator rules SHALL
-ask for natural prose in English, quoted text for words in the image,
-exclusions as a sentence, and no flags except a final `--ar` of 16:9, 3:2,
-1:1 or 2:3. The Midjourney rules SHALL be those of today. The style SHALL be
-read at every call, so a key saved or deleted takes effect at the next one.
+The server SHALL give every account the same image prompt rules, whatever
+its generation setting. `get_board` SHALL answer `imageRules` with the
+style `generator` and the rules. The rules SHALL ask for natural prose in
+English, quoted text for words in the image, exclusions as a sentence, and
+no flags except a final `--ar` of 16:9, 3:2, 1:1 or 2:3. They SHALL NOT
+name Midjourney and SHALL NOT say that the account generates on the board.
 
 #### Scenario: Account that generates on the board
 
@@ -918,13 +923,13 @@ read at every call, so a key saved or deleted takes effect at the next one.
 #### Scenario: Account without a key
 
 - **WHEN** an account with no key or token saved calls `get_board`
-- **THEN** `imageRules.style` is `midjourney` and its rules name
-  `--ar 16:9 --v 8.1`
+- **THEN** `imageRules.style` is `generator` and its rules are the same as
+  for an account with a key
 
-#### Scenario: Key deleted
+#### Scenario: No Midjourney in the rules
 
-- **WHEN** the account deletes its key and calls `get_board` again
-- **THEN** `imageRules.style` is `midjourney`
+- **WHEN** any account calls `get_board`
+- **THEN** the text of `imageRules.rules` does not contain «Midjourney»
 
 ### Requirement: Updating a project's details through the connector
 
