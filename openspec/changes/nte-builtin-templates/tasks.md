@@ -90,15 +90,15 @@ Each group is one commit that leaves the tests green.
 
 ## 6. Web: references to challenges
 
-- [ ] 6.1 The completion after the marker offers challenges, then sheets, as
+- [x] 6.1 The completion after the marker offers challenges, then sheets, as
       design D7.
-- [ ] 6.2 «→ Reference» and «Reference» when the template has challenges.
-- [ ] 6.3 Tests: no sheets; challenges and sheets; narrowing by id and by title;
+- [x] 6.2 «→ Reference» and «Reference» when the template has challenges.
+- [x] 6.3 Tests: no sheets; challenges and sheets; narrowing by id and by title;
       the id written; a challenge without an id; a repeated id; nothing new after
       a comma; «Avventura» unchanged. The labels in `challenge-inserts.test.ts`.
-- [ ] 6.4 Tests: «New challenge» and «New scene» on an `avventura-nte` document
+- [x] 6.4 Tests: «New challenge» and «New scene» on an `avventura-nte` document
       give the next SF and S numbers, and the live preview styles `SF1.`.
-- [ ] 6.5 Web tests green.
+- [x] 6.5 Web tests green.
 
 ## 7. E2e
 
