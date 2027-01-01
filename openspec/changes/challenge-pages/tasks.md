@@ -122,15 +122,15 @@ that leaves the tests green.
 
 ## 14. B: e2e, docs and finish
 
-- [ ] 14.1 e2e on a project with the test template, inserted in the stack's
+- [x] 14.1 e2e on a project with the test template, inserted in the stack's
       database: outline entry, insert, the PDF page's text.
-- [ ] 14.2 `docs/design.md`, and `README.md` where it describes scenes.
-- [ ] 14.3 Self-review of the UI for races and missing guards.
-- [ ] 14.4 Typecheck; format, layout, project, web and server tests; build web
+- [x] 14.2 `docs/design.md`, and `README.md` where it describes scenes.
+- [x] 14.3 Self-review of the UI for races and missing guards.
+- [x] 14.4 Typecheck; format, layout, project, web and server tests; build web
       and desktop, then `npm run e2e`.
-- [ ] 14.5 Rerun before blaming the diff: desktop `files.test.ts` Range, web
+- [x] 14.5 Rerun before blaming the diff: desktop `files.test.ts` Range, web
       `board-intake` «second copy», server `files.test.ts` 60 MB.
-- [ ] 14.6 `npx --yes prettier@3 --write` on the Markdown touched only, never
+- [x] 14.6 `npx --yes prettier@3 --write` on the Markdown touched only, never
       on TypeScript or fixtures.
-- [ ] 14.7 Validate with
+- [x] 14.7 Validate with
       `npx --yes @fission-ai/openspec@1.3.1 validate challenge-pages --strict`.
