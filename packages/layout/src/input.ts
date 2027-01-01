@@ -586,7 +586,7 @@ function sheetBlocks(template: AdventureTemplate, sheet: Sheet): LayoutBlock[] {
 }
 
 // The piece of the PDF that holds each role section.
-type Slot = Exclude<LayoutPieceKind, 'pregenerated' | 'page'> | 'appendix';
+type Slot = Exclude<LayoutPieceKind, 'pregenerated' | 'page'> | 'challenges' | 'appendix';
 const SLOTS: Record<SectionRole, Slot> = {
   synopsis: 'opening',
   backstory: 'opening',
@@ -598,6 +598,7 @@ const SLOTS: Record<SectionRole, Slot> = {
   sceneMap: 'start',
   rules: 'rules',
   scenes: 'scenes',
+  challenges: 'challenges',
   clues: 'clues',
   npcs: 'npcs',
   sheets: 'sheets',
@@ -657,6 +658,7 @@ function piecesOf(
     start: start.strongStart !== null || start.sceneMap !== null,
     rules: rules !== null,
     scenes: sceneIds.length > 0,
+    challenges: false,
     clues: clues !== null,
     npcs: npcs !== null,
     sheets: sheets.length > 0 || pregenerated !== null,

@@ -58,6 +58,22 @@ describe('the template draft', () => {
     ]);
   });
 
+  it('names the changes of a challenge field apart from the scene fields', () => {
+    const saved = { ...kulthos(), challengeFields: [{ label: 'Dove', form: 'inline', requirement: 'required', role: 'where' }] } satisfies AdventureTemplate;
+    const draft = {
+      ...saved,
+      challengeFields: [
+        { label: 'Luogo', form: 'inline', requirement: 'recommended', role: 'where' },
+        { label: 'Approfondimenti', form: 'block', requirement: 'optional' },
+      ],
+    } satisfies AdventureTemplate;
+    expect(templateChanges(saved, draft).map((c) => changeText(c, draft))).toEqual([
+      'Challenge field «Dove» renamed «Luogo»',
+      'Challenge field «Luogo» now recommended',
+      'Challenge field «Approfondimenti», optional',
+    ]);
+  });
+
   it('refuses to remove a locked row, and removes an own one', () => {
     const saved = kulthos();
     expect(run(saved, { type: 'remove', list: 'sections', index: 0 })).toBe(saved);

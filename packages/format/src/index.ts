@@ -84,6 +84,8 @@ export type {
   AdventureTemplate,
   AdventureTemplateInput,
   CalloutDefinition,
+  ChallengeFieldDefinition,
+  ChallengeFieldRole,
   CampaignTemplate,
   CampaignTemplateInput,
   MetaKeyDefinition,

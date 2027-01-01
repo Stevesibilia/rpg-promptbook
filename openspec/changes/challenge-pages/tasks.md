@@ -6,15 +6,15 @@ that leaves the tests green.
 
 ## 1. A: template schema and locks
 
-- [ ] 1.1 Role `challenges`, place `challenge`, `ids.challenge`,
+- [x] 1.1 Role `challenges`, place `challenge`, `ids.challenge`,
       `challengeFields` and `units` in `schema.ts`, with their refusals.
-- [ ] 1.2 `challengeFields` in `isLocked`, `lockViolations`, `inheritUids`,
+- [x] 1.2 `challengeFields` in `isLocked`, `lockViolations`, `inheritUids`,
       `withUids` and the patch's `ROW_LISTS`.
-- [ ] 1.3 `templateChanges` reports them as `challengeField`; the web's change
+- [x] 1.3 `templateChanges` reports them as `challengeField`; the web's change
       text names them.
-- [ ] 1.4 Entries in `SLOTS`, `sectionRoles` and `rolePlaces`, so the repo
+- [x] 1.4 Entries in `SLOTS`, `sectionRoles` and `rolePlaces`, so the repo
       typechecks; nothing prints yet.
-- [ ] 1.5 The test template in the format test helpers; tests of every
+- [x] 1.5 The test template in the format test helpers; tests of every
       refusal, the locks, a patch, and the built-ins unchanged.
 
 ## 2. A: model and parser

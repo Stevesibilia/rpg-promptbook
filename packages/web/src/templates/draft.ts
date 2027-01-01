@@ -23,7 +23,8 @@ import {
 // only. It may be invalid while the user types (an empty heading, two equal
 // names); `checkDraft` says so, and only a valid draft is previewed or saved.
 
-export type ListName = TemplateListName;
+// The challenge fields are kept, and not edited here.
+export type ListName = Exclude<TemplateListName, 'challengeFields'>;
 export type ListItems = TemplateListItems;
 
 // Locked rows (design decision 11) show a lock and cannot be removed; the
