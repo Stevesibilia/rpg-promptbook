@@ -2,9 +2,8 @@
 
 A prep tool for the game master: campaigns, adventures and one-shots go from
 brainstorm to table without copy and paste. The adventure is written once, the
-Midjourney and Suno prompts come out of it, the downloaded images and tracks
-land in their scene, and the PDF for the table and the CueBard project are
-built from it.
+image and Suno prompts come out of it, the images and tracks land in their
+scene, and the PDF for the table and the CueBard project are built from it.
 
 Status: the server and the web client run locally and on the homelab
 (see [docs/deploy-homelab.md](docs/deploy-homelab.md)); the desktop app for
@@ -97,15 +96,15 @@ with five tabs:
 
 - **Scenes:** one row per scene of the appendix "Appendice: immagini e
   musica" at the end of the prep document, with its `visual:` and `mood:`
-  lines; any number of Midjourney prompts per scene (one shot each), and one
+  lines; any number of image prompts per scene (one shot each), and one
   Suno prompt (title, style, lyrics). A document without the appendix gets
   one from the board's **Add the appendix**.
 - **General:** images and music for the whole adventure, tied to no scene:
-  any number of named Midjourney prompts (an establishing shot, a cover) and
+  any number of named image prompts (an establishing shot, a cover) and
   any number of Suno prompts (a main theme, ambience, combat music), each
   with its own tracks.
 - **PCs**, **NPCs** and **Handouts:** project-wide lists, each item a name
-  and a Midjourney prompt. They work without the appendix.
+  and an image prompt. They work without the appendix.
 
 A campaign has a board too, with four tabs: General (images and music for
 the whole campaign, such as a cover and a main theme), PCs, NPCs and
@@ -119,8 +118,9 @@ NPCs, the handouts, and general images and music"); you can add, edit or
 remove any of them by hand. Each tab shows how many prompts it has and how
 many still want files.
 
-Generate in Midjourney and Suno, then drop the whole Downloads batch anywhere
-on the board, or use **Add files…**. Each file finds its prompt by its name,
+Images can be generated on the board or attached from Atelier (below). For
+images and tracks made elsewhere, drop the whole Downloads batch anywhere on
+the board, or use **Add files…**. Each file finds its prompt by its name,
 whatever the tab:
 
 - a Midjourney image by the prompt's first words, which Midjourney puts in

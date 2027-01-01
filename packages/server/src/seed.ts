@@ -83,7 +83,7 @@ const samples: Sample[] = [
     todo: [
       ['Scrivere le scene', false],
       ['Schede dei PNG', false],
-      ['Prompt Midjourney', false],
+      ['Prompt immagini', false],
       ['Immagini scelte', false],
       ['Prompt Suno', false],
       ['Brani scelti', false],
@@ -118,7 +118,7 @@ const samples: Sample[] = [
     todo: [
       ['Scrivere le scene', true],
       ['Schede dei PNG', true],
-      ['Prompt Midjourney', true],
+      ['Prompt immagini', true],
       ['Immagini scelte', false],
       ['Prompt Suno', true],
       ['Brani scelti', false],
@@ -137,7 +137,7 @@ const samples: Sample[] = [
     todo: [
       ['Scrivere le scene', true],
       ['Schede dei PNG', true],
-      ['Prompt Midjourney', true],
+      ['Prompt immagini', true],
       ['Immagini scelte', true],
       ['Prompt Suno', true],
       ['Brani scelti', false],

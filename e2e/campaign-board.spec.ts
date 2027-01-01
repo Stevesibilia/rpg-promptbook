@@ -70,9 +70,9 @@ test('a campaign has a board: General, PCs, NPCs and Handouts, its files, and it
   await page.getByRole('button', { name: 'Add image' }).click();
   await expect(page.getByLabel('Name')).toHaveAttribute('placeholder', 'Copertina della campagna');
   await page.getByLabel('Name').fill('Copertina della campagna');
-  await page.getByLabel('Midjourney prompt for the new General image').fill(COVER);
+  await page.getByLabel('Image prompt for the new General image').fill(COVER);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(toast(page)).toHaveText('Added General · Copertina della campagna. Copy it into Midjourney.');
+  await expect(toast(page)).toHaveText('Added General · Copertina della campagna.');
   await addMusic(page, 'Tema della campagna');
   await addMusic(page, 'Combattimento');
   await expect(claude).toHaveCount(0);
@@ -125,9 +125,9 @@ test('a campaign has a board: General, PCs, NPCs and Handouts, its files, and it
   await expect(page).toHaveURL(/\?tab=npcs$/);
   await page.getByRole('button', { name: 'Add NPC' }).click();
   await page.getByLabel('Name').fill('Padre Anselmo');
-  await page.getByLabel('Midjourney prompt for the new NPC').fill(ANSELMO);
+  await page.getByLabel('Image prompt for the new NPC').fill(ANSELMO);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(toast(page)).toHaveText('Added NPC · Padre Anselmo. Copy it into Midjourney.');
+  await expect(toast(page)).toHaveText('Added NPC · Padre Anselmo.');
   await expect(page.getByText('NPCs belong to the whole campaign, not to a scene.')).toBeVisible();
   await expect(tab(page, 'NPCs')).toHaveText('NPCs11 wanted');
   await expect(page.locator('.status')).toContainText('Campaign · 2 image prompts · 2 general music');

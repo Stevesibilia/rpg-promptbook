@@ -166,8 +166,8 @@ test('Generate makes images from a Midjourney prompt, on every device, with thei
   await expect(page.locator('.genline')).toHaveCount(0);
   await expect(page.locator('.spend')).toHaveText('Generated here: 5 images · $0.19');
 
-  // A key is saved: the board speaks of images, not Midjourney
-  // (generator-prompt-rules).
+  // The board speaks of images, with a key saved as without one
+  // (image-prompts-without-midjourney).
   await expect(page.locator('#row-S2 .hh .lab').first()).toHaveText('Images');
   await page.goto(`/projects/${id}/board?tab=npcs`);
   await page.getByRole('button', { name: 'Add NPC' }).click();

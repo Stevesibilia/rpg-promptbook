@@ -39,7 +39,7 @@ files…», then the category tabs. The Scenes tab SHALL show one row per
 
 ### Requirement: The halves of a row
 
-Each scene row SHALL have an «Images · Midjourney» half and a «Music · Suno»
+Each scene row SHALL have an «Images» half and a «Music · Suno»
 half. The image half SHALL show the scene's `visual:` line read-only (or
 «empty») with «Edit in the document», the count of its image prompts and of
 those chosen («3 prompts · 1 chosen»), then one block per image prompt in
@@ -63,7 +63,7 @@ Suno prompt, its tracks.
 
 ### Requirement: Prompts with Copy
 
-Every image prompt, in every category, SHALL show its Midjourney prompt with
+Every image prompt, in every category, SHALL show its text with
 one Copy button. The music half SHALL show Title (with «The download's
 filename. Used to match tracks.»), Style and Lyrics, each with its Copy
 button, and the line «Instrumental: ON · Weirdness: low · Style Influence:
@@ -78,7 +78,7 @@ moment.
 #### Scenario: Copy an NPC's prompt
 
 - **WHEN** the user presses Copy on Padre Anselmo's card
-- **THEN** the clipboard holds his Midjourney prompt and the button reads
+- **THEN** the clipboard holds his image prompt and the button reads
   «Copied»
 
 ### Requirement: Status per half
@@ -133,7 +133,7 @@ The board SHALL show, while no image prompt in any category has text, no
 scene has a music title and no General music prompt exists, the card
 «Prompts come from Claude» on every tab, with the request, its Copy button
 and the hint naming Settings → Connected apps. On an adventure or one-shot
-it SHALL say that Claude writes Midjourney prompts for the scenes, the PCs,
+it SHALL say that Claude writes image prompts for the scenes, the PCs,
 the NPCs and the handouts, one Suno prompt per scene, and General images
 and music for the whole adventure, with the request «Write the image and
 music prompts for the board of «<project title>», with portraits of the PCs
@@ -159,7 +159,7 @@ prompt yet. Ask Claude, or write one.» with «Write by hand».
 - **WHEN** the user opens the board of the campaign «Kulthos» with no
   prompt
 - **THEN** the card says «Claude reads the campaign and writes General
-  images and music for it, like a cover and a main theme, and Midjourney
+  images and music for it, like a cover and a main theme, and image
   prompts for the PCs, the NPCs and the handouts. Ask in a chat on
   claude.ai:» with the request «Write the image and music prompts for the
   board of «Kulthos»: general images and music, portraits of the PCs and
@@ -641,7 +641,7 @@ prompts (on General, image and music prompts together) and a second line:
 «none yet», «N wanted», «N received» or «all chosen». The active tab SHALL
 be kept in the address. Only Scene prompts SHALL be tied to a scene;
 General, PCs, NPCs and Handouts SHALL be project-wide, each item a name and
-a Midjourney prompt. Music SHALL be one Suno prompt per scene, plus any
+an image prompt. Music SHALL be one Suno prompt per scene, plus any
 number of General music prompts.
 
 #### Scenario: Tab counts
@@ -665,7 +665,7 @@ number of General music prompts.
 «Add image prompt» SHALL open a new block «New prompt» in the scene's stack
 with a text area, the hint «Its first words are how its images find it.»,
 Cancel and Add; Add SHALL append the prompt to the scene as the user's and
-toast «Added S1 · prompt 3. Copy it into Midjourney.»; nothing SHALL be
+toast «Added S1 · prompt 3.»; nothing SHALL be
 written before Add, and an empty prompt SHALL be refused with «Write the
 prompt first: its first words are how its images find it.».
 
@@ -690,7 +690,7 @@ too.
 - **WHEN** on an empty NPCs tab the user presses Add NPC, names it «Padre
   Anselmo», writes a prompt and presses Add
 - **THEN** the NPCs tab shows his card, Wanted, and the toast says «Added NPC
-  · Padre Anselmo. Copy it into Midjourney.»
+  · Padre Anselmo.»
 
 ### Requirement: Removing an image prompt
 
@@ -1083,9 +1083,9 @@ image's.
 
 The board SHALL have a tab «General», after Scenes on an adventure and
 first on a campaign, holding images and music that belong to the whole
-project and to no scene. It SHALL show a section «Images · Midjourney» with
-«N images · M chosen», one card per General image prompt (a name and a
-Midjourney prompt, as a PC's card) and the add card «Add image»; then a
+project and to no scene. It SHALL show a section «Images» with
+«N images · M chosen», one card per General image prompt (a name and an
+image prompt, as a PC's card) and the add card «Add image»; then a
 section «Music · Suno» with «N music prompts · M chosen», one card per
 General music prompt and the add card «Add music prompt»; then the hint
 «General images and music belong to the whole adventure, not to a scene.
@@ -1093,7 +1093,7 @@ Their files find them by filename, like the others.» («the whole campaign»
 on a campaign). With no General item it SHALL show «Nothing general yet»,
 what General is for, «Add image», «Add music prompt» and the hint that
 Claude can write them too. «Add image» SHALL work as «Add NPC», toasting
-«Added General · <name>. Copy it into Midjourney.»; an empty name SHALL
+«Added General · <name>.»; an empty name SHALL
 become «New image».
 
 #### Scenario: General tab
@@ -1116,7 +1116,7 @@ become «New image».
 - **WHEN** the user presses Add image, names it «Messina dopo il terremoto»,
   writes a prompt and presses Add
 - **THEN** its card shows Wanted and the toast says «Added General · Messina
-  dopo il terremoto. Copy it into Midjourney.»
+  dopo il terremoto.»
 
 #### Scenario: Empty General tab on a campaign
 
@@ -1329,19 +1329,15 @@ another music prompt.».
 
 ### Requirement: Board wording follows the generation setting
 
-The board SHALL use Midjourney wording only when it knows the account
-cannot generate on the board: the server is not set up for image
-generation, or the provider chosen in Settings lacks its key or token, or
-is Atelier on a server without an Atelier address. Otherwise, including
-while the status loads, when it fails and on the desktop offline, it SHALL
-use image wording. The wording quoted by other requirements of this spec
-(«Images · Midjourney», «Midjourney prompt for…», «Copy it into
-Midjourney.») is the Midjourney wording. The image wording SHALL be: the
-section label «Images»; the editors' labels «Image prompt for <label>»; the
-placeholder «An image prompt for <scene>…»; «No image prompt yet. Ask
-Claude, or write one.»; the PCs, NPCs and Handouts tabs ending «a name,
-then an image prompt.»; the Add toast «Added <label>.» with nothing after;
-and the Claude card naming «image prompts».
+The board SHALL use the image wording for every account, whatever its
+generation setting. The image wording SHALL be: the section label «Images»;
+the editors' labels «Image prompt for <label>»; the placeholder «An image
+prompt for <scene>…»; «No image prompt yet. Ask Claude, or write one.»; the
+PCs, NPCs and Handouts tabs ending «a name, then an image prompt.»; the Add
+toast «Added <label>.» with nothing after; and the Claude card naming
+«image prompts». The board SHALL NOT show the word «Midjourney» outside the
+help on how dropped files find their prompt and the reason an unmatched file
+shows.
 
 #### Scenario: Account with a key
 
@@ -1353,6 +1349,7 @@ and the Claude card naming «image prompts».
 
 #### Scenario: Account without a key
 
-- **WHEN** a user with no key or token saved opens a board
-- **THEN** the scene rows' image half is labelled «Images · Midjourney» and
-  adding a prompt says «Copy it into Midjourney.»
+- **WHEN** a user with no key or token saved opens a board and adds the NPC
+  «Padre Anselmo»
+- **THEN** the scene rows' image half is labelled «Images» and the toast
+  reads «Added NPC · Padre Anselmo.»

@@ -338,7 +338,7 @@ describe('images and prompts', () => {
     const { doc, rows, named } = board();
     expect(addPrompt(doc, { category: 'scene', sceneId: 'S4' }, 'overturned boats on the shore')).toEqual({
       added: true,
-      said: 'Added S4 · prompt 3. Copy it into Midjourney.',
+      said: 'Added S4 · prompt 3.',
     });
     expect(rows()[1]!.prompts.map((p) => [p.number, p.prompt.by, p.status])).toEqual([
       [1, 'claude', 'wanted'],
@@ -346,10 +346,10 @@ describe('images and prompts', () => {
       [3, 'user', 'wanted'],
     ]);
     expect(addPrompt(doc, { category: 'npc', name: 'Padre Anselmo' }, 'portrait of an old Sicilian priest').said).toBe(
-      'Added NPC · Padre Anselmo. Copy it into Midjourney.',
+      'Added NPC · Padre Anselmo.',
     );
     expect(addPrompt(doc, { category: 'handout', name: '' }, 'an antique nautical chart').said).toBe(
-      'Added Handout · New Handout. Copy it into Midjourney.',
+      'Added Handout · New Handout.',
     );
     expect(named().handout.map((p) => p.prompt.name)).toEqual(['Lettera di Salvi', 'New Handout']);
   });
@@ -578,10 +578,10 @@ describe('the General tab', () => {
     const doc = new Y.Doc();
     expect(addPrompt(doc, { category: 'general', name: 'Messina dopo il terremoto' }, 'panorama of Messina')).toEqual({
       added: true,
-      said: 'Added General · Messina dopo il terremoto. Copy it into Midjourney.',
+      said: 'Added General · Messina dopo il terremoto.',
     });
     expect(addPrompt(doc, { category: 'general', name: '' }, 'a cover').said).toBe(
-      'Added General · New image. Copy it into Midjourney.',
+      'Added General · New image.',
     );
     expect(readImagePrompts(doc).map((p) => [p.category, p.name])).toEqual([
       ['general', 'Messina dopo il terremoto'],

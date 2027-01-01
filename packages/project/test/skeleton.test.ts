@@ -255,7 +255,7 @@ describe('default settings', () => {
     const adventure = [
       'Scrivere le scene',
       'Schede dei PNG',
-      'Prompt Midjourney',
+      'Prompt immagini',
       'Immagini scelte',
       'Prompt Suno',
       'Brani scelti',

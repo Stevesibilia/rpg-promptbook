@@ -63,7 +63,7 @@ const ADVENTURE = [
 const NO_APPENDIX = ['## Scene', '', '### S1. La casa che cede', '', '**Luogo e momento:** casa Faraci.', ''].join('\n');
 const CAMPAIGN = ['# La campagna', '', '## Luoghi', '', 'Il porto.', ''].join('\n');
 
-const IMAGE = 'a collapsed library at night, moonlight through the roof, oil painting, dread --ar 16:9 --v 8.1';
+const IMAGE = 'a collapsed library at night, moonlight through the roof, oil painting, dread --ar 16:9';
 const MUSIC = {
   title: 'La casa cede',
   style: 'dark ambient, slow, low drones, detuned piano, oppressive',
@@ -475,8 +475,8 @@ describe('set_scene_prompts', () => {
   });
 });
 
-const NPC = 'portrait of an old Sicilian priest with a cracked rosary, candlelight, oil painting --ar 2:3 --v 8.1';
-const NINA = 'portrait of an old Sicilian fisherwoman singing on the quay at dawn --ar 2:3 --v 8.1';
+const NPC = 'portrait of an old Sicilian priest with a cracked rosary, candlelight, oil painting --ar 2:3';
+const NINA = 'portrait of an old Sicilian fisherwoman singing on the quay at dawn --ar 2:3';
 
 // The board as v0.6 stored it, written straight to the database while no
 // one has the project open: S1's single prompt, its chosen image and two
@@ -587,25 +587,17 @@ describe('add_image_prompt', () => {
     ]);
   });
 
-  it('writes, with a warning, a prompt whose first words another shown prompt has', async () => {
+  it('writes, with no warning, a prompt whose first words another shown prompt has', async () => {
     const s = await setup();
     await s.call('set_scene_prompts', { projectId: s.id, sceneId: 'S3', image: { prompt: NINA.replace('--ar 2:3', '--ar 16:9') } });
     const outcome = await s.call('add_image_prompt', {
       projectId: s.id,
       category: 'npc',
       name: 'Za’ Nina',
-      prompt: 'portrait of an old Sicilian fisherwoman singing, close up --ar 2:3 --v 8.1',
+      prompt: 'portrait of an old Sicilian fisherwoman singing, close up --ar 2:3',
     });
     expect(outcome.isError).toBe(false);
-    expect(outcome.value.warnings).toEqual([
-      'S3 · prompt 1 starts with the same words, so Midjourney’s downloads may match both. Start each prompt differently.',
-    ]);
-    const pc = await s.call('add_image_prompt', { projectId: s.id, category: 'pc', name: 'Rosalia', prompt: 'portrait of a young nurse' });
-    expect(pc.value.warnings).toEqual([]);
-    // A prompt whose words start another's collides too.
-    const short = await s.call('add_image_prompt', { projectId: s.id, category: 'handout', name: 'Foto', prompt: 'portrait of an old' });
-    expect(short.value.warnings).toHaveLength(2);
-    expect(short.value.warnings.join(' ')).toContain('NPC · Za’ Nina starts with the same words');
+    expect(outcome.value.warnings).toEqual([]);
   });
 
   it('refuses a scene with no appendix row and malformed input, writing nothing', async () => {
@@ -667,14 +659,12 @@ describe('update_image_prompt', () => {
     expect(await snapshots(s.id)).toEqual([]);
   });
 
-  it('warns when the new text starts as another prompt does', async () => {
+  it('gives no warning when the new text starts as another prompt does', async () => {
     const s = await setup();
     await s.call('set_scene_prompts', { projectId: s.id, sceneId: 'S2', image: { prompt: NINA } });
     const added = (await s.call('add_image_prompt', { projectId: s.id, category: 'npc', name: 'Za’ Nina', prompt: NPC })).value.prompt;
     const outcome = await s.call('update_image_prompt', { projectId: s.id, id: added.id, prompt: NINA });
-    expect(outcome.value.warnings).toEqual([
-      'S2 · prompt 1 starts with the same words, so Midjourney’s downloads may match both. Start each prompt differently.',
-    ]);
+    expect(outcome.value.warnings).toEqual([]);
   });
 
   it('refuses an unknown id, a name for a scene prompt, and nothing to change', async () => {
@@ -947,7 +937,7 @@ describe('General image prompts through the connector', () => {
       projectId: s.id,
       category: 'general',
       name: 'Copertina',
-      prompt: 'an old anchor on a stormy sea, engraving, ominous --ar 2:3 --v 8.1',
+      prompt: 'an old anchor on a stormy sea, engraving, ominous --ar 2:3',
     });
     expect(outcome.isError).toBe(false);
     expect(outcome.value.prompt).toMatchObject({ category: 'general', name: 'Copertina', number: 1, by: 'claude', status: 'wanted' });
@@ -959,13 +949,13 @@ describe('General image prompts through the connector', () => {
     );
     const renamed = await s.call('update_image_prompt', { projectId: s.id, id: outcome.value.prompt.id, name: 'Copertina II' });
     expect(renamed.value.prompt.name).toBe('Copertina II');
-    // A General prompt's words count for the warning of the others.
+    // Sharing its first words brings no warning.
     const npc = await s.call('add_image_prompt', {
       projectId: s.id,
       category: 'npc',
       name: 'Za',
       prompt: 'an old anchor on a stormy sea, portrait --ar 2:3',
     });
-    expect(npc.value.warnings[0]).toContain('General · Copertina II');
+    expect(npc.value.warnings).toEqual([]);
   });
 });
