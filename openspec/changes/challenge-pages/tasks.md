@@ -19,12 +19,12 @@ that leaves the tests green.
 
 ## 2. A: model and parser
 
-- [ ] 2.1 `Model.challenges`; `sceneHeading` takes the prefix; `readScene`
+- [x] 2.1 `Model.challenges`; `sceneHeading` takes the prefix; `readScene`
       works for both units; `NOTHING_PARSED` in the web gains the list.
-- [ ] 2.2 `readSection` reads the role `challenges`; blocks attach to their
+- [x] 2.2 `readSection` reads the role `challenges`; blocks attach to their
       field until the next label.
-- [ ] 2.3 `challenge.id.missing`; `content.unplaced` names the challenge.
-- [ ] 2.4 Tests: `l-acqua-sale.md` with S1 to S3, prose under a label, a block
+- [x] 2.3 `challenge.id.missing`; `content.unplaced` names the challenge.
+- [x] 2.4 Tests: `l-acqua-sale.md` with S1 to S3, prose under a label, a block
       after an inline field, a callout inside a field, content and a table before the
       first field; Sabaoth's pinned problems unchanged.
 

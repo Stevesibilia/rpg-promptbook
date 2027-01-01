@@ -74,6 +74,7 @@ const NOTHING_PARSED: Model = {
   meta: { range: null, values: {}, entries: [], licence: null },
   sections: [],
   scenes: [],
+  challenges: [],
   sheets: [],
   pregenerated: null,
   revelations: [],

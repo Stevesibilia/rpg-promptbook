@@ -185,7 +185,8 @@ export interface SceneField {
   mark: ColumnMark | null;
   // The text after the label, for an inline field.
   text: string;
-  // The lists and tables that follow a block label.
+  // The lists and tables that follow a block label. In a challenge, whatever
+  // follows the label of any field up to the next one.
   blocks: Block[];
 }
 
@@ -207,6 +208,8 @@ export interface AssetImage {
   range: Range;
 }
 
+// A scene, or a challenge: the two page units of an adventure. A challenge
+// has no reactions, no clues, and no tables outside its fields.
 export interface Scene {
   // "S1", or null when the heading has no id.
   id: string | null;
@@ -362,6 +365,7 @@ export interface AppendixRow {
 export interface Unplaced {
   text: string;
   range: Range;
+  // The scene's id, or the challenge's.
   sceneId: string | null;
   section: string | null;
 }
@@ -372,6 +376,7 @@ export interface Model {
   meta: Meta;
   sections: Section[];
   scenes: Scene[];
+  challenges: Scene[];
   sheets: Sheet[];
   pregenerated: Pregenerated | null;
   revelations: Revelation[];
