@@ -372,6 +372,31 @@ describe('creating a project from a template', () => {
     expect(readMeta(await storedDoc((await steve.create({ category: 'campaign', title: 'Quattro' })).id)).template).toEqual(CAMPAGNA_V2);
   });
 
+  it('starts from a built-in the settings make the default, and reads one of the other kind as the kind’s own', async () => {
+    const { steve } = await twoAccounts();
+    const choose = (adventure: string, campaign = 'campagna') =>
+      steve.call('PUT', '/api/settings', { ...defaultSettings(), defaultTemplates: { adventure, campaign } });
+    const made = async (category: string) => {
+      const doc = await storedDoc((await steve.create({ category, title: 'Prova' })).id);
+      return { template: readMeta(doc).template, system: readMeta(doc).system, text: readDocument(doc) };
+    };
+    for (const [id, heading] of [['open-world-nte', '### S1. Prima sfida'], ['avventura-nte', '### SF1. Prima sfida']] as const) {
+      expect((await choose(id)).statusCode).toBe(200);
+      for (const category of ['adventure', 'one-shot']) {
+        const { template, system, text } = await made(category);
+        expect(template).toEqual({ id, version: 1 });
+        expect(system).toBe('Not the End');
+        expect(text).toContain(`\n${heading}\n`);
+      }
+    }
+    await choose('campagna', 'avventura-nte');
+    expect((await made('adventure')).template).toEqual(AVVENTURA);
+    expect((await made('campaign')).template).toEqual(CAMPAGNA_V2);
+    await choose('saga', 'saga');
+    expect((await made('adventure')).template).toEqual(AVVENTURA);
+    expect((await made('campaign')).template).toEqual(CAMPAGNA_V2);
+  });
+
   it('refuses an unknown template, one of the other kind, and another account’s', async () => {
     const { steve, anna } = await twoAccounts();
     const own = await steve.duplicate(AVVENTURA, 'Avventura Kulthos');

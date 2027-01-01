@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { templates, type AdventureTemplate, type TemplateInput } from 'promptbook-format';
+import { parseAdventure, templates, type AdventureTemplate, type TemplateInput } from 'promptbook-format';
 import { defaultSettings, readDocument, readMeta } from 'promptbook-project';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
@@ -105,11 +105,20 @@ describe('reading templates', () => {
     await s.rest('DELETE', `/api/projects/${bin}`);
 
     const { templates: listed } = await s.value('list_templates');
-    expect(listed.map((t: { name: string }) => t.name)).toEqual(['Avventura', 'Campagna', 'Avventura Kulthos', 'Zeta']);
-    expect(listed[0]).toEqual({
+    expect(listed.map((t: { name: string }) => t.name)).toEqual([
+      'Avventura',
+      'Open world Not the End',
+      'Avventura Not the End',
+      'Campagna',
+      'Avventura Kulthos',
+      'Zeta',
+    ]);
+    const [avventura, openWorld, avventuraNte, campagna, mine, last] = listed;
+    expect(avventura).toEqual({
       id: 'avventura',
       name: 'Avventura',
       kind: 'adventure',
+      system: null,
       version: 1,
       builtin: true,
       copiedFrom: null,
@@ -117,10 +126,13 @@ describe('reading templates', () => {
       projects: 0,
       versions: [{ version: 1, note: '', createdAt: null }],
     });
-    expect(listed[1]).toMatchObject({ id: 'campagna', builtin: true, default: true });
-    expect(listed[2]).toMatchObject({
+    expect(openWorld).toMatchObject({ id: 'open-world-nte', system: 'Not the End', version: 1, builtin: true, default: false });
+    expect(avventuraNte).toMatchObject({ id: 'avventura-nte', system: 'Not the End', version: 1, builtin: true, default: false });
+    expect(campagna).toMatchObject({ id: 'campagna', system: null, builtin: true, default: true });
+    expect(mine).toMatchObject({
       id,
       kind: 'adventure',
+      system: null,
       version: 2,
       builtin: false,
       copiedFrom: 'Avventura',
@@ -131,9 +143,60 @@ describe('reading templates', () => {
         { version: 2, note: 'via Claude: apertura' },
       ],
     });
-    expect(listed[3]).toMatchObject({ id: zeta.id, kind: 'campaign', default: false, projects: 0 });
+    expect(last).toMatchObject({ id: zeta.id, system: null, kind: 'campaign', default: false, projects: 0 });
     const { templates: campaigns } = await s.value('list_templates', { kind: 'campaign' });
     expect(campaigns.map((t: { name: string }) => t.name)).toEqual(['Campagna', 'Zeta']);
+  });
+
+  it.each(['open-world-nte', 'avventura-nte'])('marks a built-in as the default, and creates a project from it: %s', async (id) => {
+    const s = await setup();
+    const defaults = async () => {
+      const { templates: listed } = await s.value('list_templates');
+      return listed.filter((t: { default: boolean }) => t.default).map((t: { id: string }) => t.id);
+    };
+    await s.rest('PUT', '/api/settings', { ...defaultSettings(), defaultTemplates: { adventure: id, campaign: 'campagna' } });
+    expect(await defaults()).toEqual([id, 'campagna']);
+    const { id: projectId } = await s.value('create_project', { category: 'one-shot', title: 'Prova' });
+    const doc = await storedDoc(projectId);
+    expect(readMeta(doc)).toMatchObject({ template: { id, version: 1 }, system: 'Not the End' });
+    expect(readDocument(doc)).toContain('1. Prima sfida\n');
+
+    // An id of the other kind, and one nobody holds, read as the kind's own.
+    await s.rest('PUT', '/api/settings', { ...defaultSettings(), defaultTemplates: { adventure: 'campagna', campaign: id } });
+    expect(await defaults()).toEqual(['avventura', 'campagna']);
+    await s.rest('PUT', '/api/settings', { ...defaultSettings(), defaultTemplates: { adventure: 'saga', campaign: 't-0000000000' } });
+    expect(await defaults()).toEqual(['avventura', 'campagna']);
+  });
+
+  it('numbers a new scene and a new challenge apart on «Avventura Not the End»', async () => {
+    const s = await setup();
+    const { id: projectId } = await s.value('create_project', {
+      category: 'adventure',
+      title: 'Prova',
+      template: { id: 'avventura-nte' },
+    });
+    await s.value('add_challenge', { projectId, title: 'Il cavo', markdown: '**Dove:** S1.' });
+    await s.value('add_scene', { projectId, title: 'La riva', markdown: '**In gioco:** tutto.' });
+    const text = readDocument(await storedDoc(projectId));
+    const { model } = parseAdventure(text, { template: templates.avventuraNte });
+    expect(model.scenes.map((u) => [u.id, u.title])).toEqual([['S1', 'Prima scena'], ['S2', 'La riva']]);
+    expect(model.challenges.map((u) => [u.id, u.title])).toEqual([['SF1', 'Prima sfida'], ['SF2', 'Il cavo']]);
+  });
+
+  it('keeps the challenge settings in a copy of «Open world Not the End» through a save', async () => {
+    const s = await setup();
+    const copy = await s.value('duplicate_template', { from: { id: 'open-world-nte' }, name: 'Mio open world' });
+    const { template: v1 } = await s.value('get_template', { templateId: copy.id });
+    const body = copyOf(v1 as AdventureTemplate);
+    body.sections.find((t) => t.name === 'Come può finire')!.name = 'Finali';
+    await s.value('save_template_version', { templateId: copy.id, baseVersion: 1, body });
+    const { version, template: v2 } = await s.value('get_template', { templateId: copy.id });
+    expect(version).toBe(2);
+    const bare = (fields: AdventureTemplate['challengeFields']) => fields!.map(({ uid: _uid, ...f }) => f);
+    const { ids, units, challengeFields, system } = templates.openWorldNte;
+    expect(v2).toMatchObject({ ids, units, system, copiedFrom: 'Open world Not the End' });
+    expect(bare(v2.challengeFields)).toEqual(challengeFields);
+    expect(v2.sections.map((t: { role?: string }) => t.role)).toEqual(templates.openWorldNte.sections.map((t) => t.role));
   });
 
   it('reads a template at its latest version or the one asked for, built-ins included, and names an unknown one', async () => {
@@ -170,6 +233,7 @@ describe('a built-in in two versions', () => {
         id: 'campagna',
         name: 'Campagna',
         kind: 'campaign',
+        system: null,
         version: 2,
         builtin: true,
         copiedFrom: null,

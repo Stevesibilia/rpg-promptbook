@@ -17,7 +17,7 @@ import { projectSystem, typeKeyOf } from '../system.js';
 import { frontMatterOf } from './preview.js';
 import { write } from '../writes.js';
 
-// The `/` insert menu and the sheet names' completion (design decision 9).
+// The `/` insert menu and the references' completion (design decision 9).
 
 export type SlashInsert = Insert | { kind: 'heading'; level: 2 | 3 };
 
@@ -70,7 +70,7 @@ const calloutSyntax = (c: CalloutDefinition) => `> [!${c.meta ? `${c.type}|${c.m
 // What the menu offers at `pos`, from the latest analysis (fresh or stale:
 // it only lists; choosing an entry parses again). In a scene, its missing
 // fields first, then the callouts allowed there and not yet at their limit,
-// the sheet reference, the reactions table when it has none, and New scene;
+// the reference, the reactions table when it has none, and New scene;
 // in a section, the callouts allowed in it, and New scene in the scenes
 // section. A challenge and its section are offered the same way, with New
 // challenge and no reactions table (challenge-pages design decision D9); a
@@ -121,7 +121,8 @@ export function slashEntries(state: EditorState, pos: number, template: Adventur
       .map((f) => ({ label: f.label, detail: f.requirement, group: 'missing', insert: { kind: 'field', label: f.label, unit: kind } }));
   };
   const reference: SlashEntry = {
-    label: 'Sheet reference',
+    // To a sheet, or to a challenge too where there are any.
+    label: challengePrefix(template) === null ? 'Sheet reference' : 'Reference',
     detail: template.references.marker,
     group: 'insert',
     insert: { kind: 'sheetRef' },
@@ -279,8 +280,8 @@ function slashResult(template: AdventureTemplate, context: CompletionContext): C
 }
 
 // The text after the references marker on the cursor's line, up to the
-// cursor: what a sheet name completes. Null past a comma or a bracket,
-// where the name has ended.
+// cursor: what a challenge or a sheet name completes. Null past a comma or a
+// bracket, where the name has ended.
 export function sheetQuery(state: EditorState, pos: number, marker: string): { from: number; query: string } | null {
   const line = state.doc.lineAt(pos);
   const before = line.text.slice(0, pos - line.from);
@@ -298,17 +299,30 @@ export function sheetNames(state: EditorState): string[] {
   return [...new Set(sheets.map((s) => s.name))];
 }
 
-function sheetResult(template: AdventureTemplate, context: CompletionContext): CompletionResult | null {
+// What completes after the marker: the challenges of the latest analysis,
+// shown as «S1. Ettore Brusa» and written as their id, then the sheet names
+// (nte-builtin-templates design decision D7). A challenge without an id cannot
+// be referred to; of a repeated id, the first. Without the role there are no
+// challenges to offer.
+export function referenceOptions(state: EditorState): Completion[] {
+  const challenges = new Map<string, Completion>();
+  for (const { id, title } of state.field(analysisField, false)?.result?.model.challenges ?? []) {
+    if (id !== null && !challenges.has(id)) challenges.set(id, { label: `${id}. ${title}`, apply: id });
+  }
+  return [...challenges.values(), ...sheetNames(state).map((label) => ({ label }))];
+}
+
+function referenceResult(template: AdventureTemplate, context: CompletionContext): CompletionResult | null {
   const at = sheetQuery(context.state, context.pos, template.references.marker);
   if (!at) return null;
-  const names = sheetNames(context.state);
-  if (!names.length) return null;
+  const options = referenceOptions(context.state);
+  if (!options.length) return null;
   return {
     from: at.from,
     to: context.pos,
     validFor: /^[^,;()«»]*$/,
-    // In the order of the document.
-    options: names.map((label, i) => ({ label, boost: Math.max(-99, 99 - i) })),
+    // In the order of the document, the challenges first.
+    options: options.map((option, i) => ({ ...option, boost: Math.max(-99, 99 - i) })),
   };
 }
 
@@ -316,11 +330,11 @@ function sheetResult(template: AdventureTemplate, context: CompletionContext): C
 // keystroke, and while it is pending CodeMirror disables the open menu, so
 // Enter typed quickly after a letter would insert a line break.
 function source(template: AdventureTemplate, checked: boolean): CompletionSource {
-  return (context) => slashResult(template, context) ?? (checked ? sheetResult(template, context) : null);
+  return (context) => slashResult(template, context) ?? (checked ? referenceResult(template, context) : null);
 }
 
-// The completion: the `/` menu, and for an adventure or a one-shot the sheet
-// names; a campaign's menu has the headings only. No delays: CodeMirror
+// The completion: the `/` menu, and for an adventure or a one-shot the
+// references; a campaign's menu has the headings only. No delays: CodeMirror
 // queries after 100 ms without typing and ignores Enter for 75 ms after the
 // menu opens, so a quick «/new⏎» would type a line break.
 export function slashMenu(template: AdventureTemplate, checked: boolean): Extension {

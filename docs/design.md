@@ -128,6 +128,14 @@ text and Sabaoth gets no threat box.
   id. Each one prints on its own page, with its edge tab, and has a row in the
   appendix and on the board. Its checks are advice. A template without the
   role works as before.
+- **Built-in templates** (#82, the OpenSpec change `nte-builtin-templates`):
+  «Avventura» (scenes, revelations and a clue table, for any game), «Open world
+  Not the End» (places L1, L2 and challenges S1, S2), «Avventura Not the End»
+  (scenes S1, S2 and challenges SF1, SF2, no clue table) and «Campagna». They
+  are read-only and can be copied; a copy is the only way to an own template
+  with challenges. Any of them can be its kind's default, which the web app,
+  the desktop app, the server and the connector read the same way; until the
+  user chooses, that is «Avventura» and «Campagna».
 - **Closed, validated grammar:** sections, scene fields and callout types come
   from a closed list. Scenes keep `### S1. Name`, which gives each scene a
   stable id. A template can add challenges, a second page unit (below). Threat sheets get separate keys (Grado, Natura, Ferite,
@@ -241,7 +249,9 @@ The main use is editing, so the editor takes most of the screen:
     static recap of the template rules; the full syntax is one key away (⌘/),
     and `/` at the start of a line inserts. With the cursor in a challenge it
     is **This challenge**, with the template's challenge fields; the `/` menu
-    offers «New challenge» there and under its section.
+    offers «New challenge» there and under its section. In a template with
+    challenges «→ Sheet» reads «→ Reference», and after the marker the
+    challenges complete by id and title, before the sheets.
   - **Checks:** errors and warnings for the whole document; click to jump.
     A problem can be dismissed or snoozed for a day or a week, and is then
     listed under **Hidden** with Restore; hidden problems are stored in the

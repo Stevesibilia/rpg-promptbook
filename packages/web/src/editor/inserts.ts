@@ -67,7 +67,7 @@ export interface Placed {
   edit: TextEdit;
   // The cursor once the edit is applied: where the user types next.
   cursor: number;
-  // Set for the references marker: open the sheet names' completion.
+  // Set for the references marker: open the references' completion.
   complete?: 'sheets';
 }
 

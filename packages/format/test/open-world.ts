@@ -8,9 +8,10 @@ import {
   type ParseResult,
 } from '../src/index.js';
 
-// The open-world Not the End template of the tests, never a built-in: what
-// open-world.json sets, over a copy of the built-in adventure. The helpers of
-// the other packages read the same file.
+// «Open world di prova», the template the tests change freely: what
+// open-world.json sets, over a copy of the built-in adventure. It is not the
+// built-in «Open world Not the End», and has shapes that one lacks. The helpers
+// of the other packages read the same file.
 const own = JSON.parse(readFileSync(new URL('./open-world.json', import.meta.url), 'utf8')) as Partial<AdventureTemplateInput>;
 
 export const openWorldInput = (): AdventureTemplateInput =>

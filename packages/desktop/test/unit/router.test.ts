@@ -323,6 +323,33 @@ describe('templates', () => {
     );
   });
 
+  it('creates a project offline from a built-in default, with no template cached', async () => {
+    await start({ online: false });
+    const made = async (category: string, defaultTemplates: Record<string, string>) => {
+      w.store.setCache('settings', {
+        todoTemplates: { campaign: [], adventure: [], 'one-shot': [] },
+        defaultTemplates,
+        author: '',
+        copyright: '',
+        licence: '',
+        system: '',
+      });
+      const created = await w.request('POST', '/api/projects', { ...NEW, category });
+      expect(created.status).toBe(201);
+      return w.engine.doc(created.json.project.id as string)!;
+    };
+    for (const [id, heading] of [['open-world-nte', '### S1. Prima sfida'], ['avventura-nte', '### SF1. Prima sfida']] as const) {
+      const doc = await made('one-shot', { adventure: id, campaign: 'campagna' });
+      expect(readMeta(doc)).toMatchObject({ template: { id, version: 1 }, system: 'Not the End' });
+      expect(readDocument(doc)).toContain(`\n${heading}\n`);
+    }
+    // One of the other kind, and one nobody holds, read as the kind's own.
+    const wrong = { adventure: 'campagna', campaign: 'avventura-nte' };
+    expect(readMeta(await made('adventure', wrong)).template).toEqual({ id: 'avventura', version: 1 });
+    expect(readMeta(await made('campaign', wrong)).template).toEqual({ id: 'campagna', version: 2 });
+    expect(readMeta(await made('adventure', { adventure: 't-0000000000' })).template).toEqual({ id: 'avventura', version: 1 });
+  });
+
   it('counts a project’s problems against its cached own template', async () => {
     await start({ online: false });
     const v1 = own(1);

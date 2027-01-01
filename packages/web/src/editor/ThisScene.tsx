@@ -141,7 +141,7 @@ export function snippetsOf(template: AdventureTemplate, unit: UnitKind): { label
     ...boxes.flatMap(([label, mark, found]) =>
       found ? [{ label, mark, insert: { kind: 'callout' as const, callout: found } }] : [],
     ),
-    { label: '→ Sheet', mark: '', insert: { kind: 'sheetRef' } },
+    { label: challengePrefix(template) === null ? '→ Sheet' : '→ Reference', mark: '', insert: { kind: 'sheetRef' } },
     ...(unit === 'scene' ? [{ label: 'Reactions table', mark: '', insert: { kind: 'reactions' as const } }] : []),
   ];
 }

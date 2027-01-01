@@ -97,7 +97,7 @@ describe('the / menu and challenges', () => {
       'missing: Approfondimenti (optional)',
       'insert: Da leggere (> [!leggi])',
       'insert: Riquadro laterale (> [!riquadro|laterale])',
-      'insert: Sheet reference (→ Sfide:)',
+      'insert: Reference (→ Sfide:)',
       'insert: New challenge (### S2.)',
     ]);
   });
@@ -220,13 +220,13 @@ describe('This challenge', () => {
   });
 
   it('offers the boxes a challenge may hold, and no reactions table', () => {
-    expect(snippetsOf(openWorld, 'challenge').map((s) => s.label)).toEqual(['Read-aloud', 'Side box', '→ Sheet']);
+    expect(snippetsOf(openWorld, 'challenge').map((s) => s.label)).toEqual(['Read-aloud', 'Side box', '→ Reference']);
     expect(snippetsOf(openWorld, 'scene').map((s) => s.label)).toEqual([
       'Read-aloud',
       'Handout',
       'Box',
       'Side box',
-      '→ Sheet',
+      '→ Reference',
       'Reactions table',
     ]);
   });

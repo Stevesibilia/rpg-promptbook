@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { baseURL } from './stack.js';
 import { connectClaude } from './claude.js';
 import { signIn, syncPill } from './helpers.js';
@@ -20,10 +20,12 @@ test.beforeEach(async ({ page }) => {
 
 // A test that made its template the default must not leave it so: the other
 // specs' new projects start from the built-ins.
-test.afterEach(async ({ request }) => {
-  const settings = await (await request.get('/api/settings')).json();
+test.afterEach(async ({ page }) => {
+  // The page's requests carry its session; the `request` fixture has none.
+  const settings = await (await page.request.get('/api/settings')).json();
   settings.defaultTemplates = { adventure: 'avventura', campaign: 'campagna' };
-  await request.put('/api/settings', { headers: { origin: baseURL }, data: settings });
+  const saved = await page.request.put('/api/settings', { headers: { origin: baseURL }, data: settings });
+  expect(saved.ok()).toBe(true);
 });
 
 const row = (page: Page, name: string) => page.locator('.trow', { has: page.locator('b', { hasText: new RegExp(`^${name}$`) }) });
@@ -628,4 +630,115 @@ test('columns: the update with the option unticked leaves the text, and the pale
   await page.keyboard.type('write column');
   await expect(palette.getByRole('option')).toHaveText(['Write column marks']);
   await page.keyboard.press('Escape');
+});
+
+// The built-ins for Not the End (nte-builtin-templates design decisions D5
+// and D6): the New project dialog's System field follows the template picked,
+// and any built-in can be the default.
+
+const newProject = async (page: Page) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New project' });
+  return {
+    dialog,
+    template: dialog.getByLabel('Template'),
+    system: dialog.getByLabel('System'),
+    preview: dialog.getByTestId('preview'),
+  };
+};
+
+for (const { id, name, scenes, scene, challenge } of [
+  { id: 'open-world-nte', name: 'Open world Not the End', scenes: 'Luoghi', scene: 'L1', challenge: 'S1' },
+  { id: 'avventura-nte', name: 'Avventura Not the End', scenes: 'Scene', scene: 'S1', challenge: 'SF1' },
+]) {
+  test(`a new project from «${name}»`, async ({ page }) => {
+    const { dialog, template, system, preview } = await newProject(page);
+    await dialog.getByRole('radio', { name: /One-shot/ }).click();
+    await expect(template).toHaveValue('avventura');
+    const before = await system.inputValue();
+    await template.selectOption(id);
+    await expect(template.locator('option:checked')).toHaveText(`${name} · built-in · v1`);
+    await expect(system).toHaveValue('Not the End');
+    await expect(preview).toContainText('sistema: Not the End');
+    await expect(preview).toContainText(`### ${challenge}. Prima sfida`);
+    // Back to a template without a system, and to this one again.
+    await template.selectOption('avventura');
+    await expect(system).toHaveValue(before);
+    await expect(preview).not.toContainText('Prima sfida');
+    await template.selectOption(id);
+
+    await dialog.getByLabel('Title').fill(`La diga ${Date.now().toString(36)}`);
+    await dialog.getByRole('button', { name: 'Create and open' }).click();
+    await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+    await expect(page.locator('.status')).toContainText(`Template: ${name} v1`);
+    await expect(page.locator('.cm-content')).toContainText('sistema: Not the End');
+    const unit = (unitId: string) =>
+      page.locator('.ol li').filter({ has: page.locator('.id', { hasText: new RegExp(`^${unitId}$`) }) });
+    await expect(outline(page)).toContainText(scenes);
+    await expect(unit(scene)).toContainText('Prima scena');
+    await expect(unit(challenge)).toContainText('Prima sfida');
+  });
+}
+
+test('the System field keeps what the user did before the settings arrived', async ({ page }) => {
+  // The account's settings, late and with a system, without saving one.
+  await page.route('**/api/settings', async (route) => {
+    const response = await route.fetch();
+    const settings = { ...(await response.json()), system: 'Kulthos' };
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.fulfill({ response, json: settings });
+  });
+  const create = (dialog: Locator) => dialog.getByRole('button', { name: 'Create and open' });
+
+  const picked = await newProject(page);
+  await picked.template.selectOption('open-world-nte');
+  await expect(create(picked.dialog)).toBeDisabled();
+  await expect(picked.system).toHaveValue('Not the End');
+  await expect(create(picked.dialog)).toBeEnabled();
+  await expect(picked.system).toHaveValue('Not the End');
+  await expect(picked.preview).toContainText('sistema: Not the End');
+  // A template without a system leaves the settings' one; so does a campaign.
+  await picked.template.selectOption('avventura');
+  await expect(picked.system).toHaveValue('Kulthos');
+  await picked.template.selectOption('avventura-nte');
+  await picked.dialog.getByRole('radio', { name: /Campaign/ }).click();
+  await expect(picked.system).toHaveValue('Kulthos');
+
+  const typed = await newProject(page);
+  await typed.system.fill('Historia');
+  await typed.system.fill('');
+  await expect(create(typed.dialog)).toBeDisabled();
+  await expect(create(typed.dialog)).toBeEnabled();
+  await expect(typed.system).toHaveValue('');
+  await typed.system.fill('Historia');
+  await typed.template.selectOption('open-world-nte');
+  await expect(typed.system).toHaveValue('Historia');
+  await expect(typed.preview).toContainText('sistema: Historia');
+});
+
+test('a built-in as the default', async ({ page }) => {
+  const openWorld = row(page, 'Open world Not the End').filter({ hasText: 'Built-in' });
+  const chipOf = (of: Locator) => of.locator('.chip.def');
+  const saved = async () => (await (await page.request.get('/api/settings')).json()).defaultTemplates.adventure;
+  await openWorld.getByRole('button', { name: 'Make default' }).click();
+  await expect(chipOf(openWorld)).toHaveText('Default');
+  await expect(chipOf(row(page, 'Avventura'))).toHaveCount(0);
+  await expect.poll(saved).toBe('open-world-nte');
+  await page.reload();
+  await expect(chipOf(openWorld)).toHaveText('Default');
+  await expect(chipOf(row(page, 'Avventura'))).toHaveCount(0);
+
+  const { dialog, template, preview } = await newProject(page);
+  await expect(template.locator('option:checked')).toHaveText('Open world Not the End · built-in · v1 (default)');
+  await dialog.getByRole('radio', { name: /One-shot/ }).click();
+  await expect(template).toHaveValue('open-world-nte');
+  await expect(preview).toContainText('## Luoghi');
+
+  // And back to «Avventura», as the other specs expect it.
+  await page.goto('/settings/documents');
+  await row(page, 'Avventura').getByRole('button', { name: 'Make default' }).click();
+  await expect(chipOf(row(page, 'Avventura'))).toHaveText('Default');
+  await expect(chipOf(openWorld)).toHaveCount(0);
+  await expect.poll(saved).toBe('avventura');
 });

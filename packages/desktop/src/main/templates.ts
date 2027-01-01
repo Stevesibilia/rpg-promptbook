@@ -1,5 +1,5 @@
 import {
-  defaultTemplateRef,
+  defaultBuiltin,
   defineTemplate,
   resolveTemplate,
   type Template,
@@ -47,7 +47,8 @@ export class TemplateUnknownError extends Error {}
 // The template a project made on this device starts from, as the server's
 // createProject chooses it (design decision 6): the one asked for, among the
 // cached and the built-ins and of the category's kind; else the kind's
-// default from the settings at its latest cached version; else the built-in.
+// default from the settings, a cached one at its latest version or a
+// built-in; else the kind's own built-in.
 export function templateForNewProject(
   templates: readonly Template[],
   category: Category,
@@ -62,12 +63,11 @@ export function templateForNewProject(
     }
     return found;
   }
-  const builtin = resolveTemplate(defaultTemplateRef(kind))!;
   // Settings cached from a server before templates could be chosen have no
   // defaults: the built-ins then.
   const id = settings.defaultTemplates?.[kind];
   const latest = templates
     .filter((t) => t.id === id && t.kind === kind)
     .reduce<Template | null>((best, t) => (best && best.version >= t.version ? best : t), null);
-  return latest ?? builtin;
+  return latest ?? defaultBuiltin(kind, id);
 }

@@ -21,3 +21,6 @@ written: do not format them.
 - `l-acqua-sale.md`: an invented Not the End adventure whose tests are written
   in sentences, «è difficile (4 b)», copied unchanged from
   `docs/mockups/open-shapes-sample.md`.
+- `il-traghetto-delle-undici.md`: an invented, short Not the End adventure
+  with scenes S1 and S2 and challenges SF1 and SF2, for the built-in
+  «Avventura Not the End».
